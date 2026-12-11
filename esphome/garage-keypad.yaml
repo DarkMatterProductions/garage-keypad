@@ -1,0 +1,127 @@
+# Garage door keypad: 12-key matrix keypad + ST25DV NFC tag on an ESP32.
+# Board: Denky32 (ESP32-WROOM-32). Any ESP32 dev board with these pins free works.
+
+substitutions:
+  # Released together with the Home Assistant integration: this must equal the
+  # version in custom_components/gk_keypad/manifest.json. Do not override it.
+  firmware_version: "0.1.0"
+  name: garage-door-opener-key
+  friendly_name: Garage Door Opener Keypad
+  # The ID written into the NFC tag. Enter the same value when adding the
+  # "Garage Keypad" integration in Home Assistant. 8-40 letters, digits, - or _.
+  nfc_tag_id: "gk-front-garage-01"
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  # Home Assistant reads this to check the firmware matches the integration.
+  project:
+    name: gk_keypad.firmware
+    version: ${firmware_version}
+
+esp32:
+  variant: esp32
+
+# Fetches the gk_nfc_tag component from this repository, at the SAME version as this
+# file, so the firmware and its component can never drift apart.
+# Replace OWNER with the GitHub account that hosts the repository.
+external_components:
+  - source:
+      type: git
+      url: https://github.com/OWNER/ha-garage-keypad
+      ref: v${firmware_version}
+      path: esphome/components
+    components: [gk_nfc_tag]
+  # Working from a local checkout instead? Use this and remove the block above:
+  # - source:
+  #     type: local
+  #     path: components
+
+logger:
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "Garage Keypad Fallback"
+    password: !secret ap_password
+
+captive_portal:
+
+binary_sensor:
+  - platform: status
+    name: Status
+  # True while a phone is held to the tag. Shows as Detected / Clear in Home Assistant.
+  - platform: template
+    id: tap
+    name: Tap
+    device_class: occupancy
+
+sensor:
+  - platform: wifi_signal
+    name: WiFi Signal
+
+script:
+  # Holds "Tap" at Detected for a moment so Home Assistant sees the change.
+  - id: tap_pulse
+    mode: restart
+    then:
+      - binary_sensor.template.publish:
+          id: tap
+          state: ON
+      - delay: 3s
+      - binary_sensor.template.publish:
+          id: tap
+          state: OFF
+
+i2c:
+  sda: GPIO21
+  scl: GPIO22
+
+# ST25DV NFC tag: writes the tag URL, then reports phones held to it.
+gk_nfc_tag:
+  tag_id: ${nfc_tag_id}
+  on_tap:
+    - script.execute: tap_pulse
+    - homeassistant.event:
+        event: esphome.keypad_nfc_tap
+        data:
+          tag_id: !lambda 'return x;'
+
+# Check your keypad's pinout: manufacturers order these 7 pins differently.
+matrix_keypad:
+  id: keypad
+  rows:
+    - pin: GPIO13
+    - pin: GPIO14
+    - pin: GPIO27
+    - pin: GPIO26
+  columns:
+    - pin: GPIO25
+    - pin: GPIO33
+    - pin: GPIO32
+  keys: "123456789*0#"
+  debounce_time: 20
+
+# Collects a PIN: 4-8 digits then "#". "*" clears. Sent to Home Assistant, which
+# decides whether it is valid. The keypad itself never knows any PINs.
+key_collector:
+  - id: pin_entry
+    source_id: keypad
+    max_length: 8
+    end_keys: "#"
+    end_key_required: true
+    clear_keys: "*"
+    timeout: 10s
+    on_result:
+      - homeassistant.event:
+          event: esphome.keypad_code
+          data:
+            code: !lambda 'return x;'
