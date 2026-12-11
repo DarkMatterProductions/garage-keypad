@@ -4,9 +4,9 @@
 substitutions:
   # Released together with the Home Assistant integration: this must equal the
   # version in custom_components/garage_keypad/manifest.json. Do not override it.
-  firmware_version: "0.1.1"
-  name: garage-door-opener-key
-  friendly_name: Garage Door Opener Keypad
+  firmware_version: "0.1.2"
+  name: garage-door-keypad
+  friendly_name: Garage Door Keypad
   # The ID written into the NFC tag. Enter the same value when adding the
   # "Garage Keypad" integration in Home Assistant. 8-40 letters, digits, - or _.
   nfc_tag_id: "gk-front-garage-01"
