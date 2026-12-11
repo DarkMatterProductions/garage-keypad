@@ -3,7 +3,7 @@
 
 substitutions:
   # Released together with the Home Assistant integration: this must equal the
-  # version in custom_components/gk_keypad/manifest.json. Do not override it.
+  # version in custom_components/garage_keypad/manifest.json. Do not override it.
   firmware_version: "0.1.0"
   name: garage-door-opener-key
   friendly_name: Garage Door Opener Keypad
@@ -16,7 +16,7 @@ esphome:
   friendly_name: ${friendly_name}
   # Home Assistant reads this to check the firmware matches the integration.
   project:
-    name: gk_keypad.firmware
+    name: garage_keypad.firmware
     version: ${firmware_version}
 
 esp32:

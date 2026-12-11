@@ -31,7 +31,7 @@ Two ways in, one set of rules:
 | **Keypad** | Types their 4-8 digit PIN, then `#` | The Person that PIN belongs to |
 | **Phone tap** | Holds a phone with the Home Assistant app to the keypad's NFC tag | The Person linked to the Home Assistant user logged in on that phone |
 
-For each way in, the integration keeps the **last result**, **who it was**, and **how many failures since the last success**. It also fires a `gk_keypad_access` event for every decision, so an automation can open the door.
+For each way in, the integration keeps the **last result**, **who it was**, and **how many failures since the last success**. It also fires a `garage_keypad_access` event for every decision, so an automation can open the door.
 
 Everything is configured in the Home Assistant UI. There are no triggers, templates or automations to write just to get the sensors working.
 
@@ -56,7 +56,7 @@ People who have no Home Assistant account can still use the keypad: a Person wit
                               |
         +---------------------+----------------------+
         v                     v                      v
-  sensors update      "gk_keypad_access"       counters reset on
+  sensors update      "garage_keypad_access"       counters reset on
   (result, person,    event fires, for your    success, +1 on a
    failures)          door automation          failure
 ```
@@ -197,9 +197,9 @@ The firmware and the integration are one product with one version number. A chan
 
 **How the match is kept:**
 
-- **One version, three places.** `custom_components/gk_keypad/manifest.json` (the integration), `firmware_version` in `esphome/garage-keypad.yaml` (the firmware) and the release tag (`v0.1.0`) must be identical. `scripts/check_versions.py` fails the build if they differ, and the release workflow refuses to publish a tag that doesn't match.
+- **One version, three places.** `custom_components/garage_keypad/manifest.json` (the integration), `firmware_version` in `esphome/garage-keypad.yaml` (the firmware) and the release tag (`v0.1.0`) must be identical. `scripts/check_versions.py` fails the build if they differ, and the release workflow refuses to publish a tag that doesn't match.
 - **The firmware pulls its own component at its own version.** The firmware file fetches `gk_nfc_tag` from this repository at `v${firmware_version}`, never from a moving branch. So pinning the firmware pins the component too.
-- **The firmware reports its version.** It declares itself as the ESPHome project `gk_keypad.firmware`, so Home Assistant shows its version on the device page.
+- **The firmware reports its version.** It declares itself as the ESPHome project `garage_keypad.firmware`, so Home Assistant shows its version on the device page.
 - **The integration checks it.** When it starts, and after every device update such as an over-the-air flash, it compares the firmware's version with its own. If they differ, or the device isn't running this firmware, Home Assistant shows a warning under **Settings → System → Repairs**. The warning clears by itself once they match.
 
 **To release a new version** (maintainers):
@@ -230,13 +230,13 @@ For a phone tap to work, the Person must be linked to a Home Assistant user (Set
 
 ## Opening the door
 
-The integration decides who is allowed. It does not open the door itself, because that depends on your opener. Each decision fires a `gk_keypad_access` event, so one automation does it:
+The integration decides who is allowed. It does not open the door itself, because that depends on your opener. Each decision fires a `garage_keypad_access` event, so one automation does it:
 
 ```yaml
 alias: Open the garage for the keypad
 triggers:
   - trigger: event
-    event_type: gk_keypad_access
+    event_type: garage_keypad_access
     event_data:
       accepted: true
 actions:
@@ -277,7 +277,7 @@ To open it only for the keypad, or only for one person, add `method: keypad` or 
 | `esphome.keypad_code` | keypad → Home Assistant | `code`, `device_id` |
 | `esphome.keypad_nfc_tap` | keypad → Home Assistant | `tag_id`, `device_id` (not used by the integration, available for your own automations) |
 | `tag_scanned` | Home Assistant app → Home Assistant | `tag_id`, `device_id` of the phone, and the scanning user in the event context |
-| `gk_keypad_access` | integration → your automations | `device_id`, `method` (`keypad` or `tap`), `accepted`, `person`, `person_entity_id` |
+| `garage_keypad_access` | integration → your automations | `device_id`, `method` (`keypad` or `tap`), `accepted`, `person`, `person_entity_id` |
 
 ## ESPHome source code
 
@@ -291,7 +291,7 @@ The firmware has two parts: the device configuration, and a small custom compone
 
 substitutions:
   # Released together with the Home Assistant integration: this must equal the
-  # version in custom_components/gk_keypad/manifest.json. Do not override it.
+  # version in custom_components/garage_keypad/manifest.json. Do not override it.
   firmware_version: "0.1.0"
   name: garage-door-opener-key
   friendly_name: Garage Door Opener Keypad
@@ -304,7 +304,7 @@ esphome:
   friendly_name: ${friendly_name}
   # Home Assistant reads this to check the firmware matches the integration.
   project:
-    name: gk_keypad.firmware
+    name: garage_keypad.firmware
     version: ${firmware_version}
 
 esp32:
@@ -727,7 +727,7 @@ To build the firmware from a local checkout instead of GitHub, swap the `externa
 Repository layout:
 
 ```
-custom_components/gk_keypad/   the integration HACS installs
+custom_components/garage_keypad/   the integration HACS installs
 esphome/                       the keypad firmware (device YAML and gk_nfc_tag)
 scripts/                       check_versions.py and bump_version.py
 tests/                         unit tests

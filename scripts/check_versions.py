@@ -9,7 +9,7 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-MANIFEST = ROOT / "custom_components" / "gk_keypad" / "manifest.json"
+MANIFEST = ROOT / "custom_components" / "garage_keypad" / "manifest.json"
 FIRMWARE = ROOT / "esphome" / "garage-keypad.yaml"
 FIRMWARE_RE = re.compile(r'^(\s*firmware_version:\s*)"?([^"\s#]+)"?', re.MULTILINE)
 

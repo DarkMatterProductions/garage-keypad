@@ -1,5 +1,5 @@
 {
-  "domain": "gk_keypad",
+  "domain": "garage_keypad",
   "name": "Garage Keypad",
   "codeowners": [],
   "config_flow": true,

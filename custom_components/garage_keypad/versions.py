@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import re
 
-# The firmware declares `esphome: project: name: gk_keypad.firmware`. ESPHome turns the
+# The firmware declares `esphome: project: name: garage_keypad.firmware`. ESPHome turns the
 # part before the dot into the device's manufacturer and shows the project version in
 # the device's software version, as "<version> (ESPHome <esphome version>)".
-FIRMWARE_MANUFACTURER = "gk_keypad"
+FIRMWARE_MANUFACTURER = "garage_keypad"
 
 OK = "ok"
 MISMATCH = "mismatch"

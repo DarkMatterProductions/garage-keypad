@@ -1,6 +1,6 @@
 """Constants for the Garage Keypad integration."""
 
-DOMAIN = "gk_keypad"
+DOMAIN = "garage_keypad"
 
 CONF_DEVICE_ID = "device_id"
 CONF_TAG_ID = "tag_id"

@@ -4,7 +4,7 @@ import sys
 import unittest
 
 # Load access.py directly: the package __init__ needs Home Assistant installed.
-_path = pathlib.Path(__file__).parents[1] / "custom_components" / "gk_keypad" / "access.py"
+_path = pathlib.Path(__file__).parents[1] / "custom_components" / "garage_keypad" / "access.py"
 _spec = importlib.util.spec_from_file_location("access", _path)
 access = importlib.util.module_from_spec(_spec)
 sys.modules["access"] = access  # dataclasses looks the module up here
