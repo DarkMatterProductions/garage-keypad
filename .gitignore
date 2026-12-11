@@ -2,4 +2,4 @@ __pycache__/
 *.pyc
 secrets.yaml
 .esphome/
-idea/
+.idea/
