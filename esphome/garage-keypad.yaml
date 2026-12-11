@@ -28,7 +28,7 @@ esp32:
 external_components:
   - source:
       type: git
-      url: https://github.com/OWNER/ha-garage-keypad
+      url: https://github.com/DarkMatterProductions/garage-keypad
       ref: v${firmware_version}
       path: esphome/components
     components: [gk_nfc_tag]
