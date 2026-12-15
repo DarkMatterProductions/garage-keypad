@@ -3,7 +3,7 @@
 substitutions:
   # Released together with the Home Assistant integration: this must equal the
   # version in custom_components/garage_keypad/manifest.json. Do not override it.
-  firmware_version: "0.3.0"
+  firmware_version: "0.2.1"
   # Any 8-40 letters, digits, - or _. It is readable by any phone (not secret).
   nfc_tag_id: "gk-front-garage-01"
 
