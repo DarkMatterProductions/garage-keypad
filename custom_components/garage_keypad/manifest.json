@@ -1,13 +1,12 @@
 {
   "domain": "garage_keypad",
   "name": "Garage Keypad",
-  "categories": ["security_safety.locks_access"],
-  "codeowners": ["@ralnoc"],
+  "version": "0.3.0",
+  "codeowners": [],
   "config_flow": true,
-  "dependencies": ["esphome", "person"],
-  "documentation": "https://github.com/DarkMatterProductions/garage-keypad",
-  "integration_type": "device",
-  "iot_class": "local_push",
-  "issue_tracker": "https://github.com/DarkMatterProductions/garage-keypad/issues",
-  "version": "0.1.2"
+  "single_config_entry": true,
+  "dependencies": ["frontend", "http", "person", "websocket_api"],
+  "after_dependencies": ["esphome", "mobile_app", "tag"],
+  "integration_type": "service",
+  "iot_class": "local_push"
 }

@@ -1,75 +1,82 @@
-"""Garage Keypad: decides who may open the door from keypad codes and phone taps."""
+"""Garage Keypad: authorize HA people by keypad code or phone tap."""
 
 from __future__ import annotations
 
+from pathlib import Path
+
+from homeassistant.components.frontend import add_extra_js_url
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import Event, HomeAssistant
-from homeassistant.exceptions import ConfigEntryNotReady
-from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers.storage import Store
-from homeassistant.loader import async_get_integration
+from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.typing import ConfigType
 
-from .const import CONF_DEVICE_ID, DOMAIN
+from . import websocket
+from .const import (
+    CONF_KEYPAD_DEVICE,
+    DOMAIN,
+    ESPHOME_EVENT,
+    ESPHOME_TAP_EVENT,
+    TAG_SCANNED_EVENT,
+    VERSION,
+)
 from .manager import KeypadManager
-from .versions import MISMATCH, OK, firmware_status
 
-PLATFORMS = [Platform.SENSOR]
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+PLATFORMS = [Platform.EVENT, Platform.SENSOR, Platform.SWITCH]
+CARD_URL = f"/{DOMAIN}_files/card.js"
 
-type GkKeypadConfigEntry = ConfigEntry[KeypadManager]
+type KeypadConfigEntry = ConfigEntry[KeypadManager]
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: GkKeypadConfigEntry) -> bool:
-    if dr.async_get(hass).async_get(entry.data[CONF_DEVICE_ID]) is None:
-        raise ConfigEntryNotReady("The ESPHome keypad device was not found")
-    manager = KeypadManager(hass, entry)
-    await manager.async_start()
-    entry.runtime_data = manager
-    entry.async_on_unload(manager.async_stop)
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-
-    # The firmware and this integration are released together. Warn when they differ,
-    # and re-check whenever the device is updated (for example after an OTA flash).
-    async def _recheck(event: Event | None = None) -> None:
-        if event is None or event.data.get("device_id") == entry.data[CONF_DEVICE_ID]:
-            await _async_check_firmware(hass, entry)
-
-    entry.async_on_unload(hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, _recheck))
-    await _recheck()
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    websocket.async_register(hass)
+    card = Path(__file__).parent / "www" / "card.js"
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(CARD_URL, str(card), False)]
+    )
+    add_extra_js_url(hass, f"{CARD_URL}?v={VERSION}")
     return True
 
 
-async def _async_check_firmware(hass: HomeAssistant, entry: GkKeypadConfigEntry) -> None:
-    device = dr.async_get(hass).async_get(entry.data[CONF_DEVICE_ID])
-    if device is None:
-        return
-    integration = await async_get_integration(hass, DOMAIN)
-    wanted = str(integration.version)
-    status, firmware = firmware_status(device.manufacturer, device.sw_version, wanted)
-    issue_id = f"firmware_{entry.entry_id}"
-    if status == OK:
-        ir.async_delete_issue(hass, DOMAIN, issue_id)
-        return
-    ir.async_create_issue(
-        hass,
-        DOMAIN,
-        issue_id,
-        is_fixable=False,
-        severity=ir.IssueSeverity.WARNING,
-        translation_key="firmware_mismatch" if status == MISMATCH else "firmware_unknown",
-        translation_placeholders={
-            "device": device.name_by_user or device.name or "keypad",
-            "firmware": firmware or "unknown",
-            "integration": wanted,
-        },
+async def async_setup_entry(hass: HomeAssistant, entry: KeypadConfigEntry) -> bool:
+    manager = KeypadManager(hass)
+    await manager.async_load()
+    entry.runtime_data = manager
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    @callback
+    def _from_keypad(data) -> bool:
+        # Ignore the same event coming from any other ESPHome device
+        return data.get("device_id") == entry.data[CONF_KEYPAD_DEVICE]
+
+    async def _received(event: Event) -> None:
+        await manager.async_handle_code(str(event.data.get("code", "")))
+
+    async def _tapped(event: Event) -> None:
+        await manager.async_handle_tap(str(event.data.get("tag_id", "")))
+
+    async def _scanned(event: Event) -> None:
+        # The mobile app webhook sets the signed-in user on the event context
+        await manager.async_handle_scan(
+            str(event.data.get("tag_id", "")),
+            event.data.get("device_id"),
+            event.context.user_id,
+        )
+
+    entry.async_on_unload(
+        hass.bus.async_listen(ESPHOME_EVENT, _received, event_filter=_from_keypad)
     )
+    entry.async_on_unload(
+        hass.bus.async_listen(ESPHOME_TAP_EVENT, _tapped, event_filter=_from_keypad)
+    )
+    entry.async_on_unload(hass.bus.async_listen(TAG_SCANNED_EVENT, _scanned))
+    entry.async_on_unload(manager.async_track_removals())
+    return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: GkKeypadConfigEntry) -> bool:
-    ir.async_delete_issue(hass, DOMAIN, f"firmware_{entry.entry_id}")
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
-
-
-async def async_remove_entry(hass: HomeAssistant, entry: GkKeypadConfigEntry) -> None:
-    await Store(hass, 1, f"{DOMAIN}.{entry.entry_id}").async_remove()
+async def async_unload_entry(hass: HomeAssistant, entry: KeypadConfigEntry) -> bool:
+    if unloaded := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        await entry.runtime_data.async_close()
+    return unloaded

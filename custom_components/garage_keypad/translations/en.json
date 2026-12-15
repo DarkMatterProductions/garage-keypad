@@ -2,59 +2,48 @@
   "config": {
     "step": {
       "user": {
-        "title": "Garage keypad",
-        "description": "Choose the ESPHome keypad device and enter the NFC tag ID configured on it (`tag_id` in its YAML).",
+        "title": "Garage Keypad",
         "data": {
-          "device_id": "Keypad device",
-          "tag_id": "NFC tag ID"
+          "keypad_device_id": "ESPHome keypad device"
+        }
+      },
+      "reconfigure": {
+        "title": "Change keypad device",
+        "data": {
+          "keypad_device_id": "ESPHome keypad device"
         }
       }
-    },
-    "error": {
-      "invalid_tag_id": "The tag ID must be 8-40 letters, digits, '-' or '_'."
     },
     "abort": {
-      "already_configured": "This keypad is already set up."
+      "reconfigure_successful": "Keypad device updated.",
+      "single_instance_allowed": "Already configured."
     }
   },
-  "options": {
-    "step": {
-      "init": {
-        "title": "People",
-        "menu_options": {
-          "add_person": "Add or edit a person",
-          "remove_person": "Remove people"
-        }
-      },
-      "add_person": {
-        "title": "Add or edit a person",
-        "description": "Pick a Person, give them a 4-8 digit keypad PIN, and choose whether their phone tap is accepted. When editing, leave the PIN blank to keep the current one.",
-        "data": {
-          "person": "Person",
-          "pin": "Keypad PIN",
-          "tap_allowed": "Allow phone tap"
-        }
-      },
-      "remove_person": {
-        "title": "Remove people",
-        "data": {
-          "person": "People to remove"
+  "entity": {
+    "event": {
+      "access": {
+        "name": "Access",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "granted": "Granted",
+              "denied": "Denied",
+              "locked_out": "Locked out",
+              "awaiting_second": "Awaiting second step"
+            }
+          }
         }
       }
     },
-    "error": {
-      "invalid_pin": "The PIN must be 4-8 digits.",
-      "pin_in_use": "Another person already uses this PIN."
-    }
-  },
-  "issues": {
-    "firmware_mismatch": {
-      "title": "Keypad firmware is out of step",
-      "description": "{device} is running firmware {firmware}, but the Garage Keypad integration is version {integration}. They are released together. Flash firmware {integration} to the keypad (set the same version in its ESPHome package) or install the integration version that matches the firmware."
+    "sensor": {
+      "last_user": {
+        "name": "Last authorized"
+      }
     },
-    "firmware_unknown": {
-      "title": "Keypad firmware version not found",
-      "description": "Could not read the firmware version of {device}. The keypad should run the Garage Keypad firmware (ESPHome project garage_keypad.firmware) at version {integration}. Flash it from this repository's esphome/garage-keypad.yaml."
+    "switch": {
+      "phone_tap": {
+        "name": "Phone tap"
+      }
     }
   }
 }
