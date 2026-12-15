@@ -1,30 +1,21 @@
-# Garage door keypad: 12-key matrix keypad + ST25DV NFC tag on an ESP32.
-# Board: Denky32 (ESP32-WROOM-32). Any ESP32 dev board with these pins free works.
-
+# Input-only keypad: forwards typed digits and "a phone is here" to
+# Home Assistant. No codes, users, or access decisions live on this device.
 substitutions:
   # Released together with the Home Assistant integration: this must equal the
   # version in custom_components/garage_keypad/manifest.json. Do not override it.
-  firmware_version: "0.1.2"
-  name: garage-door-keypad
-  friendly_name: Garage Door Keypad
-  # The ID written into the NFC tag. Enter the same value when adding the
-  # "Garage Keypad" integration in Home Assistant. 8-40 letters, digits, - or _.
+  firmware_version: "0.3.0"
+  # Any 8-40 letters, digits, - or _. It is readable by any phone (not secret).
   nfc_tag_id: "gk-front-garage-01"
 
 esphome:
-  name: ${name}
-  friendly_name: ${friendly_name}
-  # Home Assistant reads this to check the firmware matches the integration.
-  project:
-    name: garage_keypad.firmware
-    version: ${firmware_version}
+  name: garage-keypad
+  friendly_name: Garage Keypad
 
 esp32:
-  variant: esp32
+  board: esp32dev
+  framework:
+    type: esp-idf
 
-# Fetches the gk_nfc_tag component from this repository, at the SAME version as this
-# file, so the firmware and its component can never drift apart.
-# Replace OWNER with the GitHub account that hosts the repository.
 external_components:
   - source:
       type: git
@@ -38,64 +29,42 @@ external_components:
   #     path: components
 
 logger:
+  level: INFO  # keeps key presses out of debug logs
 
 api:
   encryption:
-    key: !secret api_encryption_key
+    key: !secret keypad_api_key
 
 ota:
   - platform: esphome
+    password: !secret ota_password
 
 wifi:
   ssid: !secret wifi_ssid
   password: !secret wifi_password
-  ap:
-    ssid: "Garage Keypad Fallback"
-    password: !secret ap_password
-
-captive_portal:
 
 binary_sensor:
   - platform: status
     name: Status
-  # True while a phone is held to the tag. Shows as Detected / Clear in Home Assistant.
-  - platform: template
-    id: tap
-    name: Tap
-    device_class: occupancy
 
 sensor:
   - platform: wifi_signal
     name: WiFi Signal
 
-script:
-  # Holds "Tap" at Detected for a moment so Home Assistant sees the change.
-  - id: tap_pulse
-    mode: restart
-    then:
-      - binary_sensor.template.publish:
-          id: tap
-          state: ON
-      - delay: 3s
-      - binary_sensor.template.publish:
-          id: tap
-          state: OFF
-
 i2c:
   sda: GPIO21
   scl: GPIO22
 
-# ST25DV NFC tag: writes the tag URL, then reports phones held to it.
 gk_nfc_tag:
   tag_id: ${nfc_tag_id}
   on_tap:
-    - script.execute: tap_pulse
     - homeassistant.event:
         event: esphome.keypad_nfc_tap
         data:
           tag_id: !lambda 'return x;'
 
-# Check your keypad's pinout: manufacturers order these 7 pins differently.
+# DEVMO uredset-246: 4x4 membrane keypad, 8 pins. Check the pin order with a
+# multimeter before wiring: manufacturers differ (see the guide).
 matrix_keypad:
   id: keypad
   rows:
@@ -107,16 +76,16 @@ matrix_keypad:
     - pin: GPIO25
     - pin: GPIO33
     - pin: GPIO32
-  keys: "123456789*0#"
+    - pin: GPIO4
+  keys: "123A456B789C*0#D"
   debounce_time: 20
 
-# Collects a PIN: 4-8 digits then "#". "*" clears. Sent to Home Assistant, which
-# decides whether it is valid. The keypad itself never knows any PINs.
 key_collector:
   - id: pin_entry
     source_id: keypad
     max_length: 8
     end_keys: "#"
+    allowed_keys: "0123456789"  # A-D, * and # are not part of a code
     end_key_required: true
     clear_keys: "*"
     timeout: 10s

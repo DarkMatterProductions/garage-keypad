@@ -1,0 +1,49 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Garage Keypad",
+        "data": {
+          "keypad_device_id": "ESPHome keypad device"
+        }
+      },
+      "reconfigure": {
+        "title": "Change keypad device",
+        "data": {
+          "keypad_device_id": "ESPHome keypad device"
+        }
+      }
+    },
+    "abort": {
+      "reconfigure_successful": "Keypad device updated.",
+      "single_instance_allowed": "Already configured."
+    }
+  },
+  "entity": {
+    "event": {
+      "access": {
+        "name": "Access",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "granted": "Granted",
+              "denied": "Denied",
+              "locked_out": "Locked out",
+              "awaiting_second": "Awaiting second step"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "last_user": {
+        "name": "Last authorized"
+      }
+    },
+    "switch": {
+      "phone_tap": {
+        "name": "Phone tap"
+      }
+    }
+  }
+}

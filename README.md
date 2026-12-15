@@ -703,11 +703,10 @@ void GkNfcTag::dump_config() {
 
 ## Development
 
-The decision logic (PIN hashing and matching, failure counting) has no Home Assistant dependency and is unit tested:
+The access logic in `manager.py` (code validation, lockout, the phone-and-code rule, history) is unit tested without Home Assistant installed, using stubbed imports:
 
 ```
-python -I tests/test_access.py
-python -I tests/test_versions.py
+python -I tests/test_manager.py
 ```
 
 Version consistency between the integration, the firmware and a tag:

@@ -1,23 +1,48 @@
 """Constants for the Garage Keypad integration."""
 
 DOMAIN = "garage_keypad"
+VERSION = "0.3.0"
 
-CONF_DEVICE_ID = "device_id"
-CONF_TAG_ID = "tag_id"
-CONF_SALT = "salt"
+CONF_KEYPAD_DEVICE = "keypad_device_id"
 
-CONF_PEOPLE = "people"
-CONF_PERSON = "person"
-CONF_PIN = "pin"
-CONF_PIN_HASH = "pin_hash"
-CONF_TAP_ALLOWED = "tap_allowed"
+ESPHOME_EVENT = "esphome.keypad_code"
+ESPHOME_TAP_EVENT = "esphome.keypad_nfc_tap"
+TAG_SCANNED_EVENT = "tag_scanned"
 
-# Events sent by the ESPHome keypad firmware
-EVENT_KEYPAD_CODE = "esphome.keypad_code"
-# Fired by the Home Assistant companion app when a phone reads an NFC tag
-EVENT_TAG_SCANNED = "tag_scanned"
-# Fired by this integration with every decision, for automations that open the door
-EVENT_ACCESS = f"{DOMAIN}_access"
+EVENT_ATTEMPT = "garage_keypad_attempt"
+EVENT_ACCESS_GRANTED = "garage_keypad_access_granted"
+SIGNAL_ACCESS = "garage_keypad_access"
+SIGNAL_SETTINGS = "garage_keypad_settings"
 
-METHOD_KEYPAD = "keypad"
-METHOD_TAP = "tap"
+RESULT_GRANTED = "granted"
+RESULT_DENIED = "denied"
+RESULT_LOCKED_OUT = "locked_out"
+RESULT_AWAITING = "awaiting_second"
+
+METHOD_CODE = "code"
+METHOD_PHONE = "phone"
+
+RULE_EITHER = "either"
+RULE_BOTH = "both"
+
+MIN_CODE_LENGTH = 6
+MAX_CODE_LENGTH = 8
+
+# Phone taps
+TAP_WINDOW = 30  # a scan must arrive this soon after the keypad detects a phone
+TAP_WAIT = 3  # how long a scan waits for a late detection message
+REPEAT_COOLDOWN = 5  # ignore the same person's phone repeating this quickly
+
+# "Both" rule: time allowed between the two steps
+SECOND_STEP_WINDOW = 60
+
+# Wrong codes at the keypad
+MAX_FAILURES = 5
+FAILURE_WINDOW = 300  # seconds
+LOCKOUT_TIME = 300  # seconds
+
+# Code changes by non-admins (stops guessing others' codes via "already used")
+MAX_CHANGES = 5
+CHANGE_WINDOW = 3600  # seconds
+
+HISTORY_LIMIT = 2000  # newest entries kept
