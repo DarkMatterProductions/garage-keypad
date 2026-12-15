@@ -31,18 +31,6 @@ external_components:
 logger:
   level: INFO  # keeps key presses out of debug logs
 
-api:
-  encryption:
-    key: !secret keypad_api_key
-
-ota:
-  - platform: esphome
-    password: !secret ota_password
-
-wifi:
-  ssid: !secret wifi_ssid
-  password: !secret wifi_password
-
 binary_sensor:
   - platform: status
     name: Status
