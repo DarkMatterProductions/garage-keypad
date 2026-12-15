@@ -34,8 +34,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -I tests/test_access.py
-      - run: python -I tests/test_versions.py
+      - run: python -I tests/test_manager.py
 
   versions:
     name: Firmware and integration versions match
