@@ -122,6 +122,21 @@ class ManagerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.results(), [(const.RESULT_GRANTED, None)])
         self.assertEqual(self.mgr.history[0]["person_id"], "a")
 
+    async def test_close_is_recorded_and_fires_event(self):
+        self.mgr.handle_close()
+        self.assertEqual(self.results(), [(const.RESULT_CLOSE, None)])
+        self.assertEqual(self.mgr.history[0]["methods"], [const.METHOD_KEYPAD])
+        fired = [call.args[0] for call in self.hass.bus.async_fire.call_args_list]
+        self.assertEqual(fired, [const.EVENT_ATTEMPT, const.EVENT_CLOSE])
+
+    async def test_close_works_during_lockout_and_is_not_a_failure(self):
+        await self.mgr.async_set_code("a", "123456", "u", True)
+        for _ in range(const.MAX_FAILURES):
+            await self.mgr.async_handle_code("999999")
+        self.mgr.handle_close()
+        self.assertEqual(self.mgr.history[-1]["result"], const.RESULT_CLOSE)
+        self.assertEqual(len(self.mgr._failures), 0)
+
     async def test_unknown_code_denied(self):
         await self.mgr.async_handle_code("999999")
         self.assertEqual(self.results(), [(const.RESULT_DENIED, "unknown_code")])

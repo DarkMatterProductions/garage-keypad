@@ -5,6 +5,7 @@ from homeassistant.core import callback
 
 from .const import (
     RESULT_AWAITING,
+    RESULT_CLOSE,
     RESULT_DENIED,
     RESULT_GRANTED,
     RESULT_LOCKED_OUT,
@@ -22,6 +23,7 @@ class AccessEvent(KeypadEntity, EventEntity):
         RESULT_DENIED,
         RESULT_LOCKED_OUT,
         RESULT_AWAITING,
+        RESULT_CLOSE,
     ]
 
     @callback

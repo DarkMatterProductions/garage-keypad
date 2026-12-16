@@ -23,6 +23,7 @@ from .const import (
     DOMAIN,
     EVENT_ACCESS_GRANTED,
     EVENT_ATTEMPT,
+    EVENT_CLOSE,
     FAILURE_WINDOW,
     HISTORY_LIMIT,
     LOCKOUT_TIME,
@@ -30,10 +31,12 @@ from .const import (
     MAX_CODE_LENGTH,
     MAX_FAILURES,
     METHOD_CODE,
+    METHOD_KEYPAD,
     METHOD_PHONE,
     MIN_CODE_LENGTH,
     REPEAT_COOLDOWN,
     RESULT_AWAITING,
+    RESULT_CLOSE,
     RESULT_DENIED,
     RESULT_GRANTED,
     RESULT_LOCKED_OUT,
@@ -279,6 +282,17 @@ class KeypadManager:
             elif person is None:
                 self._record(RESULT_DENIED, [METHOD_CODE], reason="unknown_code")
 
+    # Close request
+
+    @callback
+    def handle_close(self) -> None:
+        """A close key (A-D) was pressed at the keypad.
+
+        Closing needs no code, so it works during a lockout and does not count
+        as a failure. It is recorded in the history like any other keypad event.
+        """
+        self._record(RESULT_CLOSE, [METHOD_KEYPAD])
+
     # Phone taps
 
     async def async_handle_tap(self, tag_id: str) -> None:
@@ -449,3 +463,5 @@ class KeypadManager:
         self.hass.bus.async_fire(EVENT_ATTEMPT, dict(info))
         if result == RESULT_GRANTED:
             self.hass.bus.async_fire(EVENT_ACCESS_GRANTED, dict(info))
+        elif result == RESULT_CLOSE:
+            self.hass.bus.async_fire(EVENT_CLOSE, dict(info))

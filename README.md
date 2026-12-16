@@ -14,7 +14,7 @@ A keypad-and-phone-tap entry system for a garage door, built from an ESP32, a nu
 - [Installation](#installation)
 - [Setting codes for people](#setting-codes-for-people)
 - [Testing that the keypad works](#testing-that-the-keypad-works)
-- [Opening the door](#opening-the-door)
+- [Opening and closing the door](#opening-and-closing-the-door)
 - [Entities and events](#entities-and-events)
 - [Versioning](#versioning-firmware-and-integration-stay-in-step)
 - [Security notes](#security-notes)
@@ -69,7 +69,7 @@ Everything is set up in the Home Assistant UI. People with no Home Assistant log
 
 ### Keypad
 
-1. The keypad collects up to 8 digits, ended with `#`. `*` clears what was typed. It gives up after 10 seconds. The letter keys `A`-`D` are ignored.
+1. The keypad collects up to 8 digits, ended with `#`. `*` clears what was typed. It gives up after 10 seconds. Pressing any of the letter keys `A`-`D` is a close request instead, with no code needed: see [Events](#events).
 2. The ESP32 sends the code to Home Assistant as an `esphome.keypad_code` event.
 3. The integration hashes the code and compares it with each Person's stored hash.
 
@@ -122,7 +122,7 @@ A Person's code must differ from everyone else's.
 | Enclosure and wire | Keep the NFC antenna on the outer face and away from metal, which weakens the field. |
 | Pull-up resistors (maybe) | 4.7 kΩ on SDA and SCL, only if your NFC board doesn't already have them. |
 
-Not included: whatever actually opens your door (a relay, a smart opener, a cover entity). This project tells Home Assistant **who** is at the keypad. See [Opening the door](#opening-the-door).
+Not included: whatever actually opens your door (a relay, a smart opener, a cover entity). This project tells Home Assistant **who** is at the keypad. See [Opening and closing the door](#opening-and-closing-the-door).
 
 ## Wiring
 
@@ -301,11 +301,31 @@ Do this last, because it blocks the keypad for 5 minutes.
 
 ### 9. Your automation
 
-Turn your door automation back on and test it with a granted code. See [Opening the door](#opening-the-door).
+Turn your door automation back on and test it with a granted code. See [Opening and closing the door](#opening-and-closing-the-door).
 
-## Opening the door
+## Opening and closing the door
 
-The integration decides who is allowed. It does not open the door itself, because that depends on your opener. Every granted attempt fires a `garage_keypad_access_granted` event, so one automation does it:
+The integration decides who is allowed. It does not move the door itself, because that depends on your opener. Two ready-made blueprints do it for you.
+
+### Blueprints (easiest)
+
+| Blueprint | What it does |
+|---|---|
+| **Garage Keypad - Open garage door** | Opens the door when the keypad grants access (a valid code or phone tap) |
+| **Garage Keypad - Close garage door** | Closes the door when someone presses `A`, `B`, `C` or `D` on the keypad. No code is needed. |
+
+1. Import each one with its button, or go to **Settings → Automations & scenes → Blueprints → Import blueprint** and paste its URL:
+   - Open: [![Import the open blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDarkMatterProductions%2Fgarage-keypad%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fgarage_keypad%2Fopen_garage_door.yaml)
+   - Close: [![Import the close blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDarkMatterProductions%2Fgarage-keypad%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fgarage_keypad%2Fclose_garage_door.yaml)
+2. Go to **Settings → Automations & scenes → Create automation → Use a blueprint** and pick one.
+3. Choose the keypad's **Access** event entity and your door. A **cover** is opened or closed. A **switch** is toggled, as most openers use one button.
+4. Choose a **Door sensor**. The close blueprint requires one and only closes a door the sensor reports as open, so a close key can never open a closed door. For the open blueprint it is optional, but with a switch you should set it: without one, a granted attempt while the door is open would toggle it **closed**.
+
+The blueprints use the `event.received` trigger, so they need a Home Assistant version that has it.
+
+### Writing your own
+
+Every granted attempt fires a `garage_keypad_access_granted` event, and every close key press fires `garage_keypad_close`, so one automation each does it:
 
 ```yaml
 alias: Open the garage for the keypad
@@ -342,7 +362,7 @@ All three are on the **Garage Keypad** device.
 
 | Entity | What it shows |
 |---|---|
-| **Access** (event) | One event per decision, of type `granted`, `denied`, `locked_out` or `awaiting_second` |
+| **Access** (event) | One event per decision, of type `granted`, `denied`, `locked_out`, `awaiting_second` or `close` |
 | **Last authorized** (sensor) | The name of the last Person let in. Attributes: `person_entity_id`, `methods`, `used_at`. Kept across restarts. |
 | **Phone tap** (switch) | On: phones can authorize people. Off: phone scans are denied. Only admins can change it by hand. Automations can change it freely. |
 
@@ -359,17 +379,19 @@ All three are on the **Garage Keypad** device.
 |---|---|---|
 | `esphome.keypad_code` | keypad → Home Assistant | `code`, `device_id` |
 | `esphome.keypad_nfc_tap` | keypad → Home Assistant | `tag_id`, `device_id` |
+| `esphome.keypad_close` | keypad → Home Assistant | `device_id`. Sent when `A`, `B`, `C` or `D` is pressed. |
 | `tag_scanned` | Home Assistant app → Home Assistant | `tag_id`, `device_id` of the phone, and the scanning user in the event context |
-| `garage_keypad_attempt` | integration → your automations | One for **every** decision. See below. |
+| `garage_keypad_attempt` | integration → your automations | One for **every** decision and close key press. See below. |
 | `garage_keypad_access_granted` | integration → your automations | The same data, for granted decisions only |
+| `garage_keypad_close` | integration → your automations | The same data, for close key presses only. It needs no code, so use it to close the door. |
 
 The data on `garage_keypad_attempt` and `garage_keypad_access_granted`:
 
 | Field | Meaning |
 |---|---|
 | `time` | When it happened |
-| `result` | `granted`, `denied`, `locked_out` or `awaiting_second` |
-| `methods` | `["code"]`, `["phone"]`, or both in the order used |
+| `result` | `granted`, `denied`, `locked_out`, `awaiting_second` or `close` |
+| `methods` | `["code"]`, `["phone"]`, or both in the order used. `["keypad"]` for `close`. |
 | `reason` | Why it was not granted, or empty. See [Decision rules](#decision-rules). |
 | `person_id`, `person_entity_id`, `name`, `user_id` | The Person, or empty if unknown |
 
@@ -377,7 +399,7 @@ The data on `garage_keypad_attempt` and `garage_keypad_access_granted`:
 
 The firmware and the integration are one product with one version number. A change to what the keypad sends or what the integration expects ships as a new release of both.
 
-- **One version, four places.** `manifest.json` and `const.py` (the integration), `firmware_version` in `esphome/garage-keypad.yaml` (the firmware), and the release tag (`v0.2.3`) must be identical. `scripts/check_versions.py` fails the build if they differ, and the release workflow refuses to publish a tag that doesn't match.
+- **One version, four places.** `manifest.json` and `const.py` (the integration), `firmware_version` in `esphome/garage-keypad.yaml` (the firmware), and the release tag (`v0.3.0`) must be identical. `scripts/check_versions.py` fails the build if they differ, and the release workflow refuses to publish a tag that doesn't match.
 - **The firmware pulls its component at its own version.** It fetches `gk_nfc_tag` from this repository at `v${firmware_version}`, never from a moving branch.
 - **The integration does not check the firmware version.** Update both together.
 
@@ -438,7 +460,7 @@ python -I tests/test_manager.py
 Version consistency between the manifest, `const.py`, the firmware and a tag:
 
 ```
-python -I scripts/check_versions.py [v0.2.3]
+python -I scripts/check_versions.py [v0.3.0]
 ```
 
 To check the ESPHome configuration:

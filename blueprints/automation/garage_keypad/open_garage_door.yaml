@@ -1,0 +1,77 @@
+blueprint:
+  name: Garage Keypad - Open garage door
+  description: >-
+    Opens the garage door when the garage keypad grants access, that is, when
+    a valid code is typed or a phone is tapped, and the person's unlock rule
+    is met.
+
+
+    Many garage door openers have one button that toggles. If yours is a
+    switch, set a **Door sensor** so a second granted attempt cannot close a
+    door that is already open.
+  domain: automation
+  source_url: https://github.com/DarkMatterProductions/garage-keypad/blob/main/blueprints/automation/garage_keypad/open_garage_door.yaml
+  input:
+    access_event:
+      name: Keypad Access event
+      description: The **Access** event entity of the Garage Keypad device.
+      selector:
+        entity:
+          filter:
+            - domain: event
+              integration: garage_keypad
+    door:
+      name: Garage door
+      description: >-
+        What opens the door. A cover is opened. A switch is toggled, because
+        most openers use one momentary button.
+      selector:
+        entity:
+          filter:
+            - domain: cover
+            - domain: switch
+    door_sensor:
+      name: Door sensor (optional)
+      description: >-
+        A cover or door sensor that says whether the door is open. When it
+        reports open, nothing happens. Strongly recommended with a switch.
+      default: ""
+      selector:
+        entity:
+          filter:
+            - domain: cover
+            - domain: binary_sensor
+
+triggers:
+  - trigger: event.received
+    target:
+      entity_id: !input access_event
+    options:
+      event_type:
+        - granted
+
+variables:
+  door: !input door
+  door_sensor: !input door_sensor
+
+conditions:
+  - condition: template
+    value_template: >-
+      {{ door_sensor in ['', none]
+         or not is_state(door_sensor, ['open', 'opening', 'on']) }}
+
+actions:
+  - choose:
+      - conditions:
+          - condition: template
+            value_template: "{{ door.startswith('cover.') }}"
+        sequence:
+          - action: cover.open_cover
+            target:
+              entity_id: !input door
+    default:
+      - action: switch.toggle
+        target:
+          entity_id: !input door
+
+mode: single

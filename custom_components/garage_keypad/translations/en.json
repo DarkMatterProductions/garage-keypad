@@ -29,7 +29,8 @@
               "granted": "Granted",
               "denied": "Denied",
               "locked_out": "Locked out",
-              "awaiting_second": "Awaiting second step"
+              "awaiting_second": "Awaiting second step",
+              "close": "Close"
             }
           }
         }
