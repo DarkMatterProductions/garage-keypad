@@ -17,6 +17,7 @@ from . import websocket
 from .const import (
     CONF_KEYPAD_DEVICE,
     DOMAIN,
+    ESPHOME_CLOSE_EVENT,
     ESPHOME_EVENT,
     ESPHOME_TAP_EVENT,
     TAG_SCANNED_EVENT,
@@ -58,6 +59,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: KeypadConfigEntry) -> bo
     async def _tapped(event: Event) -> None:
         await manager.async_handle_tap(str(event.data.get("tag_id", "")))
 
+    @callback
+    def _close(event: Event) -> None:
+        manager.handle_close()
+
     async def _scanned(event: Event) -> None:
         # The mobile app webhook sets the signed-in user on the event context
         await manager.async_handle_scan(
@@ -71,6 +76,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: KeypadConfigEntry) -> bo
     )
     entry.async_on_unload(
         hass.bus.async_listen(ESPHOME_TAP_EVENT, _tapped, event_filter=_from_keypad)
+    )
+    entry.async_on_unload(
+        hass.bus.async_listen(ESPHOME_CLOSE_EVENT, _close, event_filter=_from_keypad)
     )
     entry.async_on_unload(hass.bus.async_listen(TAG_SCANNED_EVENT, _scanned))
     entry.async_on_unload(manager.async_track_removals())

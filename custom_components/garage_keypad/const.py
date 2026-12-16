@@ -1,16 +1,18 @@
 """Constants for the Garage Keypad integration."""
 
 DOMAIN = "garage_keypad"
-VERSION = "0.2.3"
+VERSION = "0.3.0"
 
 CONF_KEYPAD_DEVICE = "keypad_device_id"
 
 ESPHOME_EVENT = "esphome.keypad_code"
 ESPHOME_TAP_EVENT = "esphome.keypad_nfc_tap"
+ESPHOME_CLOSE_EVENT = "esphome.keypad_close"
 TAG_SCANNED_EVENT = "tag_scanned"
 
 EVENT_ATTEMPT = "garage_keypad_attempt"
 EVENT_ACCESS_GRANTED = "garage_keypad_access_granted"
+EVENT_CLOSE = "garage_keypad_close"
 SIGNAL_ACCESS = "garage_keypad_access"
 SIGNAL_SETTINGS = "garage_keypad_settings"
 
@@ -18,9 +20,11 @@ RESULT_GRANTED = "granted"
 RESULT_DENIED = "denied"
 RESULT_LOCKED_OUT = "locked_out"
 RESULT_AWAITING = "awaiting_second"
+RESULT_CLOSE = "close"
 
 METHOD_CODE = "code"
 METHOD_PHONE = "phone"
+METHOD_KEYPAD = "keypad"  # a close key, which needs no code or phone
 
 RULE_EITHER = "either"
 RULE_BOTH = "both"

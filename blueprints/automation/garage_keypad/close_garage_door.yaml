@@ -1,0 +1,76 @@
+blueprint:
+  name: Garage Keypad - Close garage door
+  description: >-
+    Closes the garage door when someone presses a letter key (A, B, C or D)
+    on the garage keypad. No code is needed.
+
+
+    The door is only closed when the **Door sensor** says it is open. If the
+    door is already closed, or the sensor is unavailable, nothing happens, so
+    a close key can never open the door on an opener that toggles.
+  domain: automation
+  source_url: https://github.com/DarkMatterProductions/garage-keypad/blob/main/blueprints/automation/garage_keypad/close_garage_door.yaml
+  input:
+    access_event:
+      name: Keypad Access event
+      description: The **Access** event entity of the Garage Keypad device.
+      selector:
+        entity:
+          filter:
+            - domain: event
+              integration: garage_keypad
+    door:
+      name: Garage door
+      description: >-
+        What closes the door. A cover is closed. A switch is toggled, because
+        most openers use one momentary button.
+      selector:
+        entity:
+          filter:
+            - domain: cover
+            - domain: switch
+    door_sensor:
+      name: Door sensor
+      description: >-
+        A cover or door sensor that says whether the door is open. The door is
+        only closed while this reports open. If your door is a cover, you can
+        pick the same cover again.
+      selector:
+        entity:
+          filter:
+            - domain: cover
+            - domain: binary_sensor
+
+triggers:
+  - trigger: event.received
+    target:
+      entity_id: !input access_event
+    options:
+      event_type:
+        - close
+
+variables:
+  door: !input door
+  door_sensor: !input door_sensor
+
+conditions:
+  # Only act on a door that is open. A closed door, or a sensor that is
+  # unavailable or unknown, does nothing.
+  - condition: template
+    value_template: "{{ is_state(door_sensor, ['open', 'opening', 'on']) }}"
+
+actions:
+  - choose:
+      - conditions:
+          - condition: template
+            value_template: "{{ door.startswith('cover.') }}"
+        sequence:
+          - action: cover.close_cover
+            target:
+              entity_id: !input door
+    default:
+      - action: switch.toggle
+        target:
+          entity_id: !input door
+
+mode: single

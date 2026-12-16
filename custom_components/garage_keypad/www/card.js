@@ -218,7 +218,9 @@ class GarageKeypadHistoryCard extends HTMLElement {
           const row = document.createElement("div");
           row.className = "item";
           const what = document.createElement("div");
-          what.textContent = `${item.name || "Unknown"}: ${item.result.replace(/_/g, " ")}`;
+          // A close key has no person, so don't label it "Unknown"
+          const who = item.name || (item.result === "close" ? "Keypad" : "Unknown");
+          what.textContent = `${who}: ${item.result.replace(/_/g, " ")}`;
           const when = document.createElement("div");
           when.className = "when";
           when.textContent = [
