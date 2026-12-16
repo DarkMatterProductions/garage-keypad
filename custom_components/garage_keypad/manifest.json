@@ -2,13 +2,13 @@
   "domain": "garage_keypad",
   "name": "Garage Keypad",
   "after_dependencies": ["esphome", "mobile_app", "tag"],
-  "codeowners": [],
+  "codeowners": ["@ralnoc"],
   "config_flow": true,
-  "dependencies": ["frontend", "http", "person", "websocket_api"],
+  "dependencies": ["esphome", "frontend", "http", "person", "websocket_api"],
   "documentation": "https://github.com/DarkMatterProductions/garage-keypad",
   "integration_type": "service",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/DarkMatterProductions/garage-keypad/issues",
   "single_config_entry": true,
-  "version": "0.2.2"
+  "version": "0.2.3"
 }

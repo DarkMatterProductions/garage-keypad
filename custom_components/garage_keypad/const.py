@@ -1,7 +1,7 @@
 """Constants for the Garage Keypad integration."""
 
 DOMAIN = "garage_keypad"
-VERSION = "0.2.2"
+VERSION = "0.2.3"
 
 CONF_KEYPAD_DEVICE = "keypad_device_id"
 
