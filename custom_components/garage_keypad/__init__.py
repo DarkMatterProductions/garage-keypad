@@ -10,6 +10,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.device_registry import DeviceEntry
 from homeassistant.helpers.typing import ConfigType
 
 from . import websocket
@@ -74,6 +75,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: KeypadConfigEntry) -> bo
     entry.async_on_unload(hass.bus.async_listen(TAG_SCANNED_EVENT, _scanned))
     entry.async_on_unload(manager.async_track_removals())
     return True
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, entry: KeypadConfigEntry, device_entry: DeviceEntry
+) -> bool:
+    """Let the user delete leftover devices, but never the live keypad device.
+
+    Without this hook Home Assistant greys out Delete for every device that
+    still belongs to the entry, so stale devices from earlier versions stick.
+    """
+    return (DOMAIN, entry.entry_id) not in device_entry.identifiers
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: KeypadConfigEntry) -> bool:
