@@ -141,14 +141,14 @@ All logic is 3.3 V.
 
 | Keypad line | ESP32 pin |
 |---|---|
-| Row 1 (keys 1 2 3 A) | GPIO13 |
-| Row 2 (keys 4 5 6 B) | GPIO14 |
-| Row 3 (keys 7 8 9 C) | GPIO27 |
-| Row 4 (keys * 0 # D) | GPIO26 |
-| Column 1 (keys 1 4 7 *) | GPIO25 |
-| Column 2 (keys 2 5 8 0) | GPIO33 |
-| Column 3 (keys 3 6 9 #) | GPIO32 |
-| Column 4 (keys A B C D) | GPIO4 |
+| Row 1 (keys 1 2 3 A) | GPIO4 |
+| Row 2 (keys 4 5 6 B) | GPIO32 |
+| Row 3 (keys 7 8 9 C) | GPIO33 |
+| Row 4 (keys * 0 # D) | GPIO25 |
+| Column 1 (keys 1 4 7 *) | GPIO26 |
+| Column 2 (keys 2 5 8 0) | GPIO27 |
+| Column 3 (keys 3 6 9 #) | GPIO14 |
+| Column 4 (keys A B C D) | GPIO13 |
 
 If you use different pins, change them in the ESPHome file.
 
@@ -377,15 +377,15 @@ The data on `garage_keypad_attempt` and `garage_keypad_access_granted`:
 
 The firmware and the integration are one product with one version number. A change to what the keypad sends or what the integration expects ships as a new release of both.
 
-- **One version, four places.** `manifest.json` and `const.py` (the integration), `firmware_version` in `esphome/garage-keypad.yaml` (the firmware), and the release tag (`v0.2.2`) must be identical. `scripts/check_versions.py` fails the build if they differ, and the release workflow refuses to publish a tag that doesn't match.
+- **One version, four places.** `manifest.json` and `const.py` (the integration), `firmware_version` in `esphome/garage-keypad.yaml` (the firmware), and the release tag (`v0.2.3`) must be identical. `scripts/check_versions.py` fails the build if they differ, and the release workflow refuses to publish a tag that doesn't match.
 - **The firmware pulls its component at its own version.** It fetches `gk_nfc_tag` from this repository at `v${firmware_version}`, never from a moving branch.
 - **The integration does not check the firmware version.** Update both together.
 
 **To release a new version** (maintainers). Releases go through a pull request:
 
-1. `python scripts/bump_version.py 0.2.3` sets the manifest, `const.py` and firmware together.
+1. `python scripts/bump_version.py 0.2.4` sets the manifest, `const.py` and firmware together.
 2. Commit on a branch and open a pull request. CI checks the versions and runs the tests.
-3. After it is merged, tag the merge commit on `main` and push the tag: `git tag -a v0.2.3 -m "v0.2.3" && git push origin v0.2.3`. This starts the release workflow, which creates the GitHub release that HACS shows as the version.
+3. After it is merged, tag the merge commit on `main` and push the tag: `git tag -a v0.2.4 -m "v0.2.4" && git push origin v0.2.4`. This starts the release workflow, which creates the GitHub release that HACS shows as the version.
 
 **To update your installation:**
 
@@ -438,7 +438,7 @@ python -I tests/test_manager.py
 Version consistency between the manifest, `const.py`, the firmware and a tag:
 
 ```
-python -I scripts/check_versions.py [v0.2.2]
+python -I scripts/check_versions.py [v0.2.3]
 ```
 
 To check the ESPHome configuration:
