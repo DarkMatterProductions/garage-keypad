@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 from homeassistant.components.frontend import add_extra_js_url
@@ -11,9 +12,11 @@ from homeassistant.const import Platform
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.device_registry import DeviceEntry
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 
 from . import websocket
+from .blueprint_sync import sync_blueprints
 from .const import (
     CONF_KEYPAD_DEVICE,
     DOMAIN,
@@ -28,6 +31,9 @@ from .manager import KeypadManager
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 PLATFORMS = [Platform.EVENT, Platform.SENSOR, Platform.SWITCH]
 CARD_URL = f"/{DOMAIN}_files/card.js"
+BLUEPRINTS_DIR = Path(__file__).parent / "blueprints"
+
+_LOGGER = logging.getLogger(__name__)
 
 type KeypadConfigEntry = ConfigEntry[KeypadManager]
 
@@ -39,7 +45,31 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         [StaticPathConfig(CARD_URL, str(card), False)]
     )
     add_extra_js_url(hass, f"{CARD_URL}?v={VERSION}")
+    await _async_install_blueprints(hass)
     return True
+
+
+async def _async_install_blueprints(hass: HomeAssistant) -> None:
+    """Put the bundled blueprints where Home Assistant lists them."""
+    store: Store[dict[str, str]] = Store(hass, 1, f"{DOMAIN}_blueprints")
+    installed = await store.async_load() or {}
+    try:
+        updated = await hass.async_add_executor_job(
+            sync_blueprints, BLUEPRINTS_DIR, Path(hass.config.path("blueprints")), installed
+        )
+    except OSError:
+        _LOGGER.warning("Could not install the bundled blueprints", exc_info=True)
+        return
+    if updated == installed:
+        return
+    await store.async_save(updated)
+    # Blueprints are cached after the first listing, so make it look again
+    try:
+        from homeassistant.components.automation.helpers import async_get_blueprints
+
+        await async_get_blueprints(hass).async_reset_cache()
+    except Exception:  # noqa: BLE001 - only a refresh; a restart shows them anyway
+        _LOGGER.debug("Could not refresh the blueprint list", exc_info=True)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: KeypadConfigEntry) -> bool:
