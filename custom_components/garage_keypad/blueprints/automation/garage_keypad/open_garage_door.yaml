@@ -1,15 +1,16 @@
 blueprint:
-  name: Garage Keypad - Close garage door
+  name: Garage Keypad - Open garage door
   description: >-
-    Closes the garage door when someone presses a letter key (A, B, C or D)
-    on the garage keypad. No code is needed.
+    Opens the garage door when the garage keypad grants access, that is, when
+    a valid code is typed or a phone is tapped, and the person's unlock rule
+    is met.
 
 
-    The door is only closed when the **Door sensor** says it is open. If the
-    door is already closed, or the sensor is unavailable, nothing happens, so
-    a close key can never open the door on an opener that toggles.
+    Many garage door openers have one button that toggles. If yours is a
+    switch, set a **Door sensor** so a second granted attempt cannot close a
+    door that is already open.
   domain: automation
-  source_url: https://github.com/DarkMatterProductions/garage-keypad/blob/main/blueprints/automation/garage_keypad/close_garage_door.yaml
+  source_url: https://github.com/DarkMatterProductions/garage-keypad/blob/main/custom_components/garage_keypad/blueprints/automation/garage_keypad/open_garage_door.yaml
   input:
     access_event:
       name: Keypad Access event
@@ -22,7 +23,7 @@ blueprint:
     door:
       name: Garage door
       description: >-
-        What closes the door. A cover is closed. A switch is toggled, because
+        What opens the door. A cover is opened. A switch is toggled, because
         most openers use one momentary button.
       selector:
         entity:
@@ -30,11 +31,11 @@ blueprint:
             - domain: cover
             - domain: switch
     door_sensor:
-      name: Door sensor
+      name: Door sensor (optional)
       description: >-
-        A cover or door sensor that says whether the door is open. The door is
-        only closed while this reports open. If your door is a cover, you can
-        pick the same cover again.
+        A cover or door sensor that says whether the door is open. When it
+        reports open, nothing happens. Strongly recommended with a switch.
+      default: ""
       selector:
         entity:
           filter:
@@ -47,17 +48,17 @@ triggers:
       entity_id: !input access_event
     options:
       event_type:
-        - close
+        - granted
 
 variables:
   door: !input door
   door_sensor: !input door_sensor
 
 conditions:
-  # Only act on a door that is open. A closed door, or a sensor that is
-  # unavailable or unknown, does nothing.
   - condition: template
-    value_template: "{{ is_state(door_sensor, ['open', 'opening', 'on']) }}"
+    value_template: >-
+      {{ door_sensor in ['', none]
+         or not is_state(door_sensor, ['open', 'opening', 'on']) }}
 
 actions:
   - choose:
@@ -65,7 +66,7 @@ actions:
           - condition: template
             value_template: "{{ door.startswith('cover.') }}"
         sequence:
-          - action: cover.close_cover
+          - action: cover.open_cover
             target:
               entity_id: !input door
     default:

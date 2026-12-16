@@ -35,6 +35,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -I tests/test_manager.py
+      - run: python -I tests/test_blueprint_sync.py
 
   versions:
     name: Firmware and integration versions match
