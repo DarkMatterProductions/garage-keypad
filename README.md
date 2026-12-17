@@ -2,7 +2,7 @@
 
 A keypad-and-phone-tap entry system for a garage door, built from an ESP32, a numeric keypad and an NFC tag. People get in with a **code** typed at the keypad or by **holding their phone to the keypad**. Home Assistant decides who is allowed, using your **Persons**, and reports every attempt as an event, a sensor and a history log.
 
-> **Status: early release (0.2.x).** The access logic is unit tested. Expect rough edges on first use, and please report them.
+> **Status: early release (0.3.x).** The access logic is unit tested. Expect rough edges on first use, and please report them.
 
 ## Contents
 
@@ -10,15 +10,17 @@ A keypad-and-phone-tap entry system for a garage door, built from an ESP32, a nu
 - [How it works](#how-it-works)
 - [Requirements](#requirements)
 - [Parts list](#parts-list)
-- [Wiring](#wiring)
+- [Building the keypad](#building-the-keypad)
 - [Installation](#installation)
 - [Setting codes for people](#setting-codes-for-people)
+- [Setting up phones](#setting-up-phones)
 - [Testing that the keypad works](#testing-that-the-keypad-works)
 - [Opening and closing the door](#opening-and-closing-the-door)
 - [Entities and events](#entities-and-events)
 - [Versioning](#versioning-firmware-and-integration-stay-in-step)
 - [Security notes](#security-notes)
 - [Troubleshooting](#troubleshooting)
+- [Settings you can change](#settings-you-can-change)
 - [Limitations](#limitations)
 - [Development](#development)
 
@@ -69,7 +71,7 @@ Everything is set up in the Home Assistant UI. People with no Home Assistant log
 
 ### Keypad
 
-1. The keypad collects up to 8 digits, ended with `#`. `*` clears what was typed. It gives up after 10 seconds. Pressing any of the letter keys `A`-`D` is a close request instead, with no code needed: see [Events](#events).
+1. The keypad collects up to 8 digits, ended with `#`. `*` clears what was typed. It gives up after 10 seconds. Pressing any of the letter keys `A`-`D` is a close request instead, with no code needed: see [Entities and events](#entities-and-events).
 2. The ESP32 sends the code to Home Assistant as an `esphome.keypad_code` event.
 3. The integration hashes the code and compares it with each Person's stored hash.
 
@@ -79,6 +81,8 @@ Everything is set up in the Home Assistant UI. People with no Home Assistant log
 2. A phone held to the tag reads that URL. The Home Assistant companion app handles it and fires a `tag_scanned` event that carries **which user** did it.
 3. The ESP32 separately notices the phone's radio field and sends an `esphome.keypad_nfc_tap` event. The integration learns the tag ID from this.
 4. The integration checks that a phone really was at the keypad (a tap within the last 30 seconds), finds the Person linked to the scanning user, and applies the rules below.
+
+**Why the tag ID is fixed.** A tag ID that changed every minute was considered and dropped. The chip's memory is rated for about a million writes, so frequent rewriting would wear it out, and the companion apps ask the user to approve every unfamiliar tag ID, so a changing ID would prompt constantly. The fixed ID is hard to abuse, because Home Assistant also requires the keypad to detect a phone at the same moment.
 
 ### Decision rules
 
@@ -115,29 +119,56 @@ A Person's code must differ from everyone else's.
 
 | Part | Notes |
 |---|---|
-| ESP32 development board | Developed on a Denky32 (ESP32-WROOM-32). Any ESP32 board with the pins below free works. |
-| 4x4 matrix keypad (16 keys, 8 pins) | Choose a weatherproof one for outdoor use. Only `0`-`9`, `*` and `#` are used. |
+| ESP32 development board | A classic ESP32 board (the firmware targets `esp32dev`). Developed on a Denky32 (ESP32-WROOM-32) and built on a 30-pin ESP-32S / NodeMCU-style board with 15 pins per side. Any classic ESP32 board with the pins below free works. 38-pin boards have extra pins and a different layout, so follow the GPIO names, not the positions in the diagram. |
+| 4x4 matrix keypad (16 keys, 8 pins) | The firmware's pin assignment was set up for the DEVMO 4x4 membrane keypad (8-pin tail, 2.54 mm pitch, adhesive back). A membrane pad is not weatherproof by itself: for outdoor use put it behind a sealed window inside the enclosure, or choose a sealed panel-mount matrix keypad. Digits `0`-`9`, `*`, `#` and `A`-`D` are used. |
 | ST25DV NFC tag board | I2C dynamic NFC tag with antenna. The firmware is written for the 4 Kbit (512-byte) part, the ST25DV04K. Larger parts (16K/64K) need a different capability-container header, which is **not yet supported**. |
 | Power supply | 5 V USB or a regulated supply for the ESP32 board. |
 | Enclosure and wire | Keep the NFC antenna on the outer face and away from metal, which weakens the field. |
 | Pull-up resistors (maybe) | 4.7 kΩ on SDA and SCL, only if your NFC board doesn't already have them. |
 
+**Build supplies for the prototype**
+
+| Item | Notes |
+|---|---|
+| Breadboard | A 400-point half-size board is enough. |
+| Jumper wires | Male-to-male. If the keypad's tail ends in a socket (many do), push a male jumper into each socket, or use male-to-female wires. |
+| Header pins and a soldering iron | For tag boards that come without headers. |
+| USB data cable | For the first flash. Charge-only cables fail. |
+| Multimeter with a continuity (beep) setting | To find which keypad wire is which. |
+
 Not included: whatever actually opens your door (a relay, a smart opener, a cover entity). This project tells Home Assistant **who** is at the keypad. See [Opening and closing the door](#opening-and-closing-the-door).
 
-## Wiring
+## Building the keypad
 
-All logic is 3.3 V.
+Everything is 3.3 V logic. Build it on a breadboard first, test it, then move it into an enclosure.
+
+### 1. Know your ESP32 board
+
+The diagram below shows a 30-pin board with the antenna end at the top and the USB socket at the bottom. Pin names are GPIO numbers (D13 is GPIO13).
+
+| Side | Pins, top to bottom |
+|---|---|
+| Left | EN, VP, VN, D34, D35, D32, D33, D25, D26, D27, D14, D12, D13, GND, VIN |
+| Right | D23, D22, TX0, RX0, D21, D19, D18, D5, TX2, RX2, D4, D2, D15, GND, 3V3 |
+
+`D12` is a boot-strapping pin, so the build avoids it. Boards from other makers can differ, so check your board's own silkscreen against these names before you wire.
+
+### 2. The wiring diagram
+
+![Wiring diagram: the keypad tail and the ST25DV tag board connected to a 30-pin ESP32](docs/images/wiring.svg)
 
 **ST25DV NFC board**
 
 | Board pin | ESP32 pin |
 |---|---|
-| VCC | 3V3 |
+| VCC (may be labelled VIN or 3V3) | 3V3 |
 | GND | GND |
 | SDA | GPIO21 |
 | SCL | GPIO22 |
 
-**Keypad.** Keypad makers order the 8 pins differently, so find the rows and columns with a multimeter's continuity test: press a key and see which two pins connect.
+Power the tag board from 3V3, never from 5 V.
+
+**Keypad**
 
 | Keypad line | ESP32 pin |
 |---|---|
@@ -150,7 +181,82 @@ All logic is 3.3 V.
 | Column 3 (keys 3 6 9 #) | GPIO14 |
 | Column 4 (keys A B C D) | GPIO13 |
 
-If you use different pins, change them in the ESPHome file.
+These are the pins in `esphome/garage-keypad.yaml`. If you use different pins, change them there.
+
+### 3. Find which keypad wire is which
+
+Keypad makers number the 8 tail pins differently, and the product listing rarely says. The common order is **R1 R2 R3 R4 C1 C2 C3 C4**, counted from one end of the tail, but which end is "pin 1" varies, and some keypads (Adafruit's, for one) put the columns first. Don't trust the numbering: test it, which takes a couple of minutes and needs no ESP32.
+
+1. Set the multimeter to continuity (the beep symbol). Lay the keypad face up.
+2. If the tail ends in a socket, push a male jumper into each socket and touch the probes to the jumper ends. Hold each key down firmly while you probe.
+3. Work out the wires from these key presses:
+
+| Hold this key | The pair that beeps is |
+|---|---|
+| `1` | Row 1 and Column 1 (you don't yet know which is which) |
+| `2` | Row 1 and Column 2. The pin it shares with key `1` is **Row 1**, so the other pin from key `1` is **Column 1** |
+| `3` | Row 1 and Column 3 |
+| `A` | Row 1 and Column 4 |
+| `4` | Row 2 and Column 1 |
+| `7` | Row 3 and Column 1 |
+| `*` | Row 4 and Column 1 |
+
+4. Label each tail pin (masking tape works) R1 to R4 and C1 to C4, then wire it to the ESP32 pin in the table above.
+
+If nothing beeps, switch the meter to resistance. An open key reads OL and a pressed key reads low, well under a few hundred ohms. If it is still open, press harder, or check the tail is seated.
+
+If you would rather wire first and test later, the digits in the ESPHome log will tell you the same thing: see the next section.
+
+### If your digits come out wrong
+
+You can usually fix it in the YAML without moving wires. Press `1 2 3 4 5 6 7 8 9 0` and match what you see:
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `5` types 9, `9` types 5, `4` and `#` swap, `1 2 3` type nothing, `B C D` type 3 2 1 | The row jumpers and the column jumpers are both in reverse order (common if the tail is counted from the wrong end) | Use the pin block below |
+| `2` types 4, `3` types 7 (rows and columns exchanged) | Rows and columns are swapped | Swap the `rows:` and `columns:` lists in the YAML |
+
+Pin block for the first symptom, in the `matrix_keypad:` section:
+
+```yaml
+  rows:
+    - pin: GPIO13
+    - pin: GPIO14
+    - pin: GPIO27
+    - pin: GPIO26
+  columns:
+    - pin: GPIO25
+    - pin: GPIO33
+    - pin: GPIO32
+    - pin: GPIO4
+```
+
+After any change, check that every digit arrives as itself, that `#` submits and that `*` clears.
+
+### 4. Build it in this order
+
+Testing each part before adding the next means a fault points at the last thing you added.
+
+1. **Seat the ESP32 across the breadboard's centre gap.** Most 30-pin boards leave one free hole beside each pin. If yours leaves none, use a second breadboard or wire to the header pins directly. Jumpers go in the same row as the pin they connect to.
+2. **Flash it before wiring anything else.** Follow [Installation, step 1](#1-build-and-flash-the-keypad). The device should show online in Home Assistant. The log may show I2C errors for the missing tag chip. That is expected.
+3. **Wire the keypad** from the table above, then do [Testing, step 2](#2-keys-reach-home-assistant). Fix any wrong digits before going further.
+4. **Wire the tag board** (four wires). Reboot the ESP32 and check the log for `Writing tag content`, then `Tag content verified`. A second reboot should not rewrite it.
+5. **Hold a phone to the tag** and carry on with [Setting up phones](#setting-up-phones) and the remaining tests.
+6. **Point your door automation at a test switch first**, and only then at the real door.
+
+### Enclosure and outdoor use
+
+The enclosure is not part of this repository. Design it after you have the real parts in hand and can measure them. Things that matter:
+
+- **Keep metal away from the tag antenna.** A metal keypad panel, screws or wall detune it and cut the range. Put the tag board behind a plastic section beside the keypad, not behind it, with a thin (about 1 to 3 mm) non-metallic wall in front.
+- **Material.** PETG or ASA suits outdoors. Plain PLA softens in heat.
+- **Sealing.** Use gaskets or sealant at the keypad panel, cable gland and lid. An IP65 keypad is only rated when properly mounted. A bare membrane keypad must sit inside the enclosure behind a sealed window, because a wet membrane can short keys. Pressing through a window feels softer, so test it.
+- **Venting.** A small vent with a membrane plug avoids condensation around the ESP32.
+- **Power.** Use a weatherproof 5 V supply or a low-voltage run from indoors. This project is low voltage only: leave mains wiring to someone qualified.
+- **Mounting.** Put the tag where people naturally tap it and mark it with a clear icon.
+- **Door safety.** The door's own safety features (auto-reverse, photo-eyes) are not part of this project. Keep them working.
+
+If size, reliability or connectors become a problem, the next step is a custom PCB that carries the ESP32, the tag chip and a keypad connector.
 
 ## Installation
 
@@ -221,6 +327,24 @@ type: custom:garage-keypad-history-card
 
 Admins see everyone's attempts and can export them to CSV. Other users see only their own.
 
+## Setting up phones
+
+Phone tap needs each person to approve the tag once on their own phone.
+
+1. Sign in to the Home Assistant app as yourself, make sure the phone is unlocked and (on Android) that NFC is on.
+2. Hold the phone to the tag.
+3. When the app asks about the unfamiliar tag, choose **Allow always**. If you choose "Allow once", the app asks every time.
+4. If the approval takes more than 30 seconds, tap again. A scan only counts if it arrives within 30 seconds of the keypad seeing the phone.
+
+| Phone | How to tap |
+|---|---|
+| Android | Unlock the phone, with NFC on, and hold it to the tag. |
+| iPhone (XS or XR and newer) | Wake the screen, hold the top of the phone to the tag, and tap the notification. |
+
+Older iPhones can't read tags in the background, so those people should use a code.
+
+**Example: "phone and code".** Alex's rule is **Phone and code**. Alex types the code and `#`, then taps the phone within 60 seconds. The history shows `awaiting_second`, then `granted`. The reverse order works too.
+
 ## Testing that the keypad works
 
 Work through these in order. Each step proves one more link in the chain, so the first one that fails tells you where to look. Do them next to the keypad, with Home Assistant open on your phone or laptop.
@@ -241,14 +365,15 @@ Work through these in order. Each step proves one more link in the chain, so the
 2. At the keypad, type `1234` then `#`.
 3. An event should appear with `code: "1234"` and the keypad's `device_id`.
 
-If nothing appears, no digit is reaching Home Assistant. Check that **Allow the device to perform Home Assistant actions** is on, and read [Troubleshooting](#troubleshooting). If some keys type the wrong digit or nothing, recheck the row and column wiring.
+If nothing appears, no digit is reaching Home Assistant. Check that **Allow the device to perform Home Assistant actions** is on, and read [Troubleshooting](#troubleshooting). If some keys type the wrong digit or nothing, see [If your digits come out wrong](#if-your-digits-come-out-wrong).
 
 Also confirm the other keys behave:
 
 | Type | Expected |
 |---|---|
 | `12*34#` | The `*` clears, and the event carries `34`. |
-| `12A3#` | The letter is ignored, and the event carries `123`. |
+| `12A3#` | The code ignores the letter, so the event carries `123`. The `A` also sends a close request (`esphome.keypad_close`), so keep your door automation off while testing. |
+| `A` on its own | No code is sent. An `esphome.keypad_close` event arrives instead. Repeat for `B`, `C` and `D`. |
 | `123` then wait 10 seconds | Nothing is sent. |
 
 ### 3. A correct code is granted
@@ -354,6 +479,29 @@ conditions:
     value_template: "{{ trigger.event.data.name == 'Alice' }}"
 ```
 
+To be told about every refused attempt, listen to `garage_keypad_attempt` instead:
+
+```yaml
+alias: Garage keypad denied
+mode: queued
+triggers:
+  - trigger: event
+    event_type: garage_keypad_attempt
+conditions:
+  - condition: template
+    value_template: "{{ trigger.event.data.result in ['denied', 'locked_out'] }}"
+actions:
+  - action: notify.notify
+    data:
+      title: "Garage keypad"
+      message: >
+        {{ trigger.event.data.result }}
+        ({{ trigger.event.data.reason }})
+        {{ trigger.event.data.name or 'unknown' }}
+```
+
+**Never open the door from the `tag_scanned` event.** That is the raw phone scan. It skips every check this system performs, including whether the keypad saw the phone.
+
 ## Entities and events
 
 ### Entities (created by this integration)
@@ -429,6 +577,7 @@ The firmware and the integration are one product with one version number. A chan
 |---|---|
 | Garage Keypad is not in the Add integration list | If an entry already exists, it is hidden on purpose (one entry only). Look for it under **Devices & services**. Otherwise check that HACS downloaded it into `custom_components/garage_keypad`, that you restarted, and the Home Assistant log for `garage_keypad`. |
 | No keypad in the device list | The keypad must be adopted in the ESPHome integration first, and online. |
+| Some keys type the wrong digit, or nothing | See [If your digits come out wrong](#if-your-digits-come-out-wrong). |
 | Typing a code does nothing | Is **Allow the device to perform Home Assistant actions** on? Then listen to `esphome.keypad_code` in Developer tools → Events and type a code. If no event appears, the problem is on the ESPHome side. |
 | The event appears but the result is `denied` / `unknown_code` | The code must belong to a Person (set it in the card), and the keypad must be the device chosen in the integration entry. Events from other ESPHome devices are ignored. |
 | Every code is refused | You may be locked out. Wait 5 minutes or reload the integration. |
@@ -440,6 +589,22 @@ The firmware and the integration are one product with one version number. A chan
 | `esphome.keypad_nfc_tap` never fires | Check the I2C wiring (SDA GPIO21, SCL GPIO22) and the log for I2C errors. The ST25DV answers at address `0x53`. |
 | The card is not in the card list | Hard-refresh the browser and confirm the integration has been added. |
 | A leftover device can't be deleted | Update to 0.2.2 or newer. The live Garage Keypad device itself cannot be deleted; remove the integration entry instead. |
+
+## Settings you can change
+
+These are constants in `custom_components/garage_keypad/const.py`. Editing them means keeping your own copy of the integration, because a HACS update replaces the file.
+
+| Setting | Value |
+|---|---|
+| Code length | 6 to 8 digits |
+| A phone scan is accepted after the keypad detects a phone | 30 seconds |
+| How long a scan waits for a late detection message | 3 seconds |
+| The same person's repeated phone scans are ignored for | 5 seconds |
+| Time allowed between the two steps of "phone and code" | 60 seconds |
+| Wrong codes before a lockout | 5 within 300 seconds |
+| Lockout length | 300 seconds |
+| Code changes by a non-admin | 5 per hour |
+| History kept | newest 2000 entries |
 
 ## Limitations
 
