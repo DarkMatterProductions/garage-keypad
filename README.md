@@ -2,7 +2,7 @@
 
 A keypad-and-phone-tap entry system for a garage door, built from an ESP32, a numeric keypad and an NFC tag. People get in with a **code** typed at the keypad or by **holding their phone to the keypad**. Home Assistant decides who is allowed, using your **Persons**, and reports every attempt as an event, a sensor and a history log.
 
-> **Status: early release (0.3.x).** The access logic is unit tested. Expect rough edges on first use, and please report them.
+> **Status: early release (0.3.x).** The access logic is unit tested, and the keypad hardware and the Home Assistant integration have been tested end to end. The NFC tag chip and phone taps have **not yet been tested on real hardware**. Expect rough edges there, and please report them.
 
 ## Contents
 
