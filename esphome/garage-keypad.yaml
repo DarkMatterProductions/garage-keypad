@@ -4,7 +4,7 @@
 substitutions:
   # Released together with the Home Assistant integration: this must equal the
   # version in custom_components/garage_keypad/manifest.json. Do not override it.
-  firmware_version: "0.4.3"
+  firmware_version: "0.4.4"
   # Any 8-40 letters, digits, - or _. It is readable by any phone (not secret).
   nfc_tag_id: "gk-front-garage-01"
   # Sleep between uses. "false" keeps the keypad awake all the time.
@@ -155,22 +155,47 @@ gk_sleep:
   on_wake_key:
     - lambda: |-
         id(pin_entry).send_key(x);
+        id(enter_entry).send_key(x);
         id(close_entry).send_key(x);
 
 key_collector:
   - id: pin_entry
     source_id: keypad
     max_length: 8
-    end_keys: "#A"  # A is the Enter key; # also still works
-    min_length: 0   # so Enter on an empty buffer still reports a result
+    end_keys: "#"
     allowed_keys: "0123456789"  # A-D, * and # are not part of a code
     end_key_required: true
     clear_keys: "*"
     timeout: 10s
     on_result:
-      # Enter after digits sends the code. Enter (A) with nothing typed asks
-      # Home Assistant to close the door. # with nothing typed does nothing,
-      # so an empty code is never counted as a failed attempt.
+      # # with nothing typed does nothing, so an empty code is never counted
+      # as a failed attempt.
+      - if:
+          condition:
+            lambda: 'return !x.empty();'
+          then:
+            - homeassistant.event:
+                event: esphome.keypad_code
+                data:
+                  code: !lambda 'return x;'
+      # enter_entry collects the same digits, so empty it too
+      - lambda: 'id(enter_entry).clear();'
+
+  # A is the Enter key. It collects the same digits as pin_entry, because a
+  # collector cannot tell which end key finished it, so each end key gets its
+  # own collector. Enter after digits sends the code. Enter with nothing typed
+  # asks Home Assistant to close the door. min_length is 0 so that Enter on an
+  # empty buffer still reports a result.
+  - id: enter_entry
+    source_id: keypad
+    max_length: 8
+    min_length: 0
+    end_keys: "A"
+    allowed_keys: "0123456789"
+    end_key_required: true
+    clear_keys: "*"
+    timeout: 10s
+    on_result:
       - if:
           condition:
             lambda: 'return !x.empty();'
@@ -180,12 +205,10 @@ key_collector:
                 data:
                   code: !lambda 'return x;'
           else:
-            - if:
-                condition:
-                  lambda: 'return end_key == (uint8_t) ''A'';'
-                then:
-                  - homeassistant.event:
-                      event: esphome.keypad_close
+            - homeassistant.event:
+                event: esphome.keypad_close
+      # pin_entry collects the same digits, so empty it too
+      - lambda: 'id(pin_entry).clear();'
 
   # The other letter keys (B-D) ask Home Assistant to close the door. One press
   # is enough: the collector finishes as soon as it has one key.
