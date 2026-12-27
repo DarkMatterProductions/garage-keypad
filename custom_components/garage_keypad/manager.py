@@ -84,6 +84,7 @@ class KeypadManager:
         self._rules: dict[str, str] = {}  # person id -> rule, if not "either"
         self._tag_ids: set[str] = set()  # tag IDs the keypad has reported
         self.phone_enabled = True  # global: may phones authorize anyone?
+        self.debug_enabled = False  # global: does the keypad log key presses?
         self._taps: dict[str, dict] = {}  # tag id -> latest detection
         self._pending: dict[str, tuple[str, object]] = {}  # person -> (method, cancel)
         self._last_phone: dict[str, float] = {}
@@ -102,6 +103,7 @@ class KeypadManager:
         self._rules = data.get("rules", {})
         self._tag_ids = set(data.get("tag_ids", []))
         self.phone_enabled = bool(data.get("phone_enabled", True))
+        self.debug_enabled = bool(data.get("debug_enabled", False))
         self.history = await self._history_store.async_load() or []
         # Drop codes of people deleted while the integration wasn't loaded
         registry = er.async_get(self.hass)
@@ -147,6 +149,7 @@ class KeypadManager:
                 "rules": self._rules,
                 "tag_ids": sorted(self._tag_ids),
                 "phone_enabled": self.phone_enabled,
+                "debug_enabled": self.debug_enabled,
             }
         )
 
@@ -204,6 +207,18 @@ class KeypadManager:
             # under the other setting, so start over rather than guess.
             for person_id in list(self._pending):
                 self._cancel_pending(person_id)
+            await self._async_save()
+        async_dispatcher_send(self.hass, SIGNAL_SETTINGS)
+
+    async def async_set_debug_enabled(self, enabled: bool) -> None:
+        """Turn key press logging on the keypad on or off.
+
+        The keypad reads this switch from Home Assistant each time it wakes.
+        """
+        async with self._lock:
+            if enabled == self.debug_enabled:
+                return
+            self.debug_enabled = enabled
             await self._async_save()
         async_dispatcher_send(self.hass, SIGNAL_SETTINGS)
 

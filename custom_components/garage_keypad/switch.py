@@ -1,33 +1,33 @@
-"""Switch: allow or block phone taps for everyone."""
+"""Switches: settings that apply to the whole keypad."""
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.entity import EntityCategory
 
 from .const import SIGNAL_SETTINGS
 from .entity import KeypadEntity
 
 
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
-    async_add_entities([PhoneTapSwitch(entry, "phone_tap")])
+    async_add_entities(
+        [PhoneTapSwitch(entry, "phone_tap"), DebugModeSwitch(entry, "debug_mode")]
+    )
 
 
-class PhoneTapSwitch(KeypadEntity, SwitchEntity):
-    """On: phones can authorize people. Off: phone scans are denied.
+class SettingSwitch(KeypadEntity, SwitchEntity):
+    """A keypad-wide setting. Changing it by hand needs an administrator.
 
-    Automations can use it freely. People who change it by hand, in the
-    dashboard or through the API, must be administrators, because turning
-    it off lets "phone and code" people in with a code alone.
+    Automations can use these freely. People who change them by hand, in the
+    dashboard or through the API, must be administrators.
     """
+
+    _denied_message = "Only administrators can change this setting."
 
     def __init__(self, entry, key: str) -> None:
         super().__init__(entry, key)
         self._manager = entry.runtime_data
-
-    @property
-    def is_on(self) -> bool:
-        return self._manager.phone_enabled
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
@@ -39,7 +39,7 @@ class PhoneTapSwitch(KeypadEntity, SwitchEntity):
 
     @callback
     def _handle_access(self, result: str, info: dict) -> None:
-        """History does not change this switch."""
+        """History does not change these switches."""
 
     async def _async_require_admin(self) -> None:
         user_id = self._context.user_id if self._context else None
@@ -47,7 +47,21 @@ class PhoneTapSwitch(KeypadEntity, SwitchEntity):
             return
         user = await self.hass.auth.async_get_user(user_id)
         if user is None or not user.is_admin:
-            raise HomeAssistantError("Only administrators can change phone tap.")
+            raise HomeAssistantError(self._denied_message)
+
+
+class PhoneTapSwitch(SettingSwitch):
+    """On: phones can authorize people. Off: phone scans are denied.
+
+    It needs an administrator because turning it off lets "phone and code"
+    people in with a code alone.
+    """
+
+    _denied_message = "Only administrators can change phone tap."
+
+    @property
+    def is_on(self) -> bool:
+        return self._manager.phone_enabled
 
     async def async_turn_on(self, **kwargs) -> None:
         await self._async_require_admin()
@@ -56,3 +70,26 @@ class PhoneTapSwitch(KeypadEntity, SwitchEntity):
     async def async_turn_off(self, **kwargs) -> None:
         await self._async_require_admin()
         await self._manager.async_set_phone_enabled(False)
+
+
+class DebugModeSwitch(SettingSwitch):
+    """On: the keypad logs each key press to the ESPHome console.
+
+    The logged keys include the digits of any code typed, so it needs an
+    administrator. The keypad reads this switch each time it wakes up.
+    """
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _denied_message = "Only administrators can change debug mode."
+
+    @property
+    def is_on(self) -> bool:
+        return self._manager.debug_enabled
+
+    async def async_turn_on(self, **kwargs) -> None:
+        await self._async_require_admin()
+        await self._manager.async_set_debug_enabled(True)
+
+    async def async_turn_off(self, **kwargs) -> None:
+        await self._async_require_admin()
+        await self._manager.async_set_debug_enabled(False)

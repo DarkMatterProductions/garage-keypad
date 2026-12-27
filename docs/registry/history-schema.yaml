@@ -1,0 +1,28 @@
+# Schema for the sibling history files (for example README.history.yaml).
+#
+# Each history file is a YAML list. Append one entry per approved change to
+# the document or config file it sits next to, newest last. Use only the keys
+# defined here.
+
+entry:
+  date:
+    required: true
+    type: string
+    format: YYYY-MM-DD
+    description: The day the change was made.
+  summary:
+    required: true
+    type: string
+    description: One line saying what changed.
+  details:
+    required: false
+    type: string
+    description: A longer explanation, when the summary is not enough.
+  version:
+    required: false
+    type: string
+    description: The project version at the time of the change, for example "0.3.1".
+  author:
+    required: true
+    type: string
+    description: Who made the change. Do not use personal names.

@@ -17,6 +17,11 @@ class GkNfcTag : public Component, public i2c::I2CDevice {
   void set_tag_id(const std::string &tag_id) { this->tag_id_ = tag_id; }
   Trigger<std::string> *get_tap_trigger() { return &this->tap_trigger_; }
 
+  // True while the chip is being written, or a phone is at the tag or has only
+  // just left. Cutting power then could leave half-written tag content, so the
+  // sleep logic waits. A missing chip is not busy.
+  bool is_busy() const { return this->state_ == State::WRITE || this->verify_due_; }
+
   void setup() override;
   void loop() override;
   void dump_config() override;

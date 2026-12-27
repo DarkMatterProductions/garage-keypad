@@ -44,6 +44,9 @@
     "switch": {
       "phone_tap": {
         "name": "Phone tap"
+      },
+      "debug_mode": {
+        "name": "Debug mode"
       }
     }
   }
