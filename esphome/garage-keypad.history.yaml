@@ -32,3 +32,15 @@
     unchanged.
   version: "0.4.2"
   author: Claude Code
+- date: "2026-12-27"
+  summary: Ignore short dashboard checks and say whether Home Assistant is the problem.
+  details: >-
+    Another API client now keeps the keypad awake only after it has stayed
+    connected for 3 seconds, so the ESPHome dashboard's brief status checks no
+    longer prevent sleep. The missing-setting warning is split in two: Home
+    Assistant has not connected (8 s after the first client; a client that did
+    not subscribe to states does not count), or it is connected but sent no
+    Debug mode setting (5 s). Default pins are unchanged for the membrane
+    keypad; the Chamberlain guide sets col3_pin and col4_pin.
+  version: "0.4.3"
+  author: Claude Code

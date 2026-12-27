@@ -73,7 +73,7 @@ Everything is set up in the Home Assistant UI. People with no Home Assistant log
 
 ### Keypad
 
-1. The keypad collects up to 8 digits, ended with `#`. `*` clears what was typed. It gives up after 10 seconds. Pressing any of the letter keys `A`-`D` is a close request instead, with no code needed: see [Events](#events).
+1. The keypad collects up to 8 digits, ended with `A` (Enter) or `#`. `*` clears what was typed. It gives up after 10 seconds. Pressing `A` with nothing typed is a close request, and so is pressing `B`, `C` or `D`, with no code needed: see [Events](#events).
 2. The ESP32 sends the code to Home Assistant as an `esphome.keypad_code` event.
 3. The integration hashes the code and compares it with each Person's stored hash.
 
@@ -91,7 +91,7 @@ The keypad sleeps between uses to save battery. See [Battery and sleep](#battery
 Two things keep the keypad awake so you have time to work on it:
 
 - **Power-on or a reset starts a service session.** Opening the USB serial port from ESPHome (a log, or an upload over USB) resets most boards, and so do the reset button and plugging in the battery. After any of these the keypad stays awake for `service_time` (5 minutes by default). Set the `service_time` substitution to `0s` to turn this off. The log says `Started by power-on or a reset. Staying awake for 300 s...`. A reset after an over-the-air update does the same.
-- **A second connection keeps it awake.** Home Assistant is one connection. While anything else is connected, such as the ESPHome log viewer or an upload over Wi-Fi, the keypad stays awake, and goes back to sleep `awake_time` after the last one leaves. To use this, press a key to wake it and connect right away.
+- **A second connection keeps it awake.** Home Assistant is one connection. While anything else stays connected for 3 seconds or more, such as the ESPHome log viewer or an upload over Wi-Fi, the keypad stays awake, and goes back to sleep `awake_time` after the last one leaves. The short status checks the ESPHome dashboard makes do not count. To use this, press a key to wake it and connect right away.
 
 A keypad that is asleep still cannot be reached over Wi-Fi. If your board does not reset when the USB port opens, press a key and connect within 10 seconds, or hold a key while you start the upload.
 
@@ -273,8 +273,10 @@ The assignment of `0`-`9`, `*`, `#` to the pads assumes the usual phone layout. 
 | `TP10` | D25 | Row 4 | `GPIO25` |
 | `TP6` | D26 | Column 1 | `GPIO26` |
 | `TP7` | D27 | Column 2 | `GPIO27` |
-| `TP8` | D14 | Column 3 | `GPIO14` |
-| `TP9` | D13 | Column 4 | `GPIO13` |
+| `TP8` | D13 | Column 3 | `GPIO13` |
+| `TP9` | D14 | Column 4 | `GPIO14` |
+
+Columns 3 and 4 are the other way round from the membrane keypad's wiring in [Wiring](#wiring). On a board built with `TP8` on D14 and `TP9` on D13, the keys of columns 3 and 4 swapped places (`S3` and `S4`, `S7` and `S8`, `S11` and `S12`). Step 6 sets the pins to match this table, so the membrane keypad keeps the pins in the shipped file.
 
 ![Back-side wiring](docs/images/chamberlain-keypad/04-back-wiring.jpg)
 
@@ -316,14 +318,16 @@ This power arrangement comes from Adafruit's [PowerBoost 1000C guide](https://le
 
 #### 6. Firmware
 
-Start from [`esphome/garage-keypad.yaml`](esphome/garage-keypad.yaml) and follow [Installation](#installation). The pins already match this guide. **Change one line** in the `substitutions` at the top, the key map:
+Start from [`esphome/garage-keypad.yaml`](esphome/garage-keypad.yaml) and follow [Installation](#installation). **Change three lines** in the `substitutions` at the top (or add them to the `substitutions` of your own device file): the key map, and the two column pins that this keypad wires the other way round from the shipped file.
 
 ```yaml
 substitutions:
+  col3_pin: "13"                    # was "14"
+  col4_pin: "14"                    # was "13"
   keypad_keys: "1234567890*#ABCD"   # was "123A456B789C*0#D"
 ```
 
-The pins in that file are the ones in this table:
+All the pins, with those two changes, are:
 
 | Substitution | Pin | Test point |
 |---|---|---|
@@ -333,8 +337,8 @@ The pins in that file are the ones in this table:
 | `row4_pin` | `25` | `TP10` |
 | `col1_pin` | `26` | `TP6` |
 | `col2_pin` | `27` | `TP7` |
-| `col3_pin` | `14` | `TP8` |
-| `col4_pin` | `13` | `TP9` |
+| `col3_pin` | `13` | `TP8` |
+| `col4_pin` | `14` | `TP9` |
 
 Do not add `has_diodes`: the diodes are gone.
 
@@ -644,7 +648,8 @@ Even with Debug mode off, the log always says which setting the keypad is using,
 
 - `Debug mode is off (saved setting)` is logged at every start, using the copy kept in flash.
 - `Debug mode is on (from Home Assistant: switch.garage_keypad_debug_mode)` is logged once Home Assistant has sent the setting.
-- If nothing arrives within 5 seconds of connecting, a warning names the entity it was waiting for. Check that the entity exists in Home Assistant (the integration must be 0.4.0 or later) and, if its ID is different, set the `debug_entity` substitution to match.
+- If Home Assistant itself has not connected 8 seconds after the first client, a warning says so (a log viewer on its own does not count). Check that the keypad is online in Home Assistant.
+- If Home Assistant is connected but no setting arrives within 5 seconds, a warning names the entity it was waiting for. Check that the entity exists (the integration must be 0.4.0 or later). Copy its exact ID from **Developer Tools > States**: Home Assistant may have named it differently from `switch.garage_keypad_debug_mode`, for example after the device was renamed. Then set the `debug_entity` substitution to that ID and flash again.
 
 ### Entities from the ESPHome device
 
@@ -712,7 +717,7 @@ The firmware and the integration are one product with one version number. A chan
 | No keypad in the device list | The keypad must be adopted in the ESPHome integration first, and online. |
 | The keypad is "unavailable" or "disconnected" in Home Assistant | It is asleep. That is normal between uses. Press a key to wake it. |
 | The first code after a pause is wrong, later ones work | The key that woke it was released before it could be read, so the first digit was lost. Press the first key firmly, and turn on **Debug mode** to see whether the wake key was read. |
-| Key presses are not shown in the log with Debug mode on | Read the first lines after a wake. `Debug mode is off (saved setting)` followed by a warning that no setting came from Home Assistant means the keypad cannot see the switch: update the integration to 0.4.0 or later and restart Home Assistant, or set the `debug_entity` substitution to the switch's real entity ID. |
+| Key presses are not shown in the log with Debug mode on | Read the first lines after a wake. `Debug mode is off (saved setting)` followed by a warning that Home Assistant has not connected, or that it sent no setting, means the keypad cannot see the switch: update the integration to 0.4.0 or later and restart Home Assistant, or set the `debug_entity` substitution to the switch's real entity ID. |
 | Cannot connect the ESPHome log or an update | The keypad is asleep and cannot be woken over Wi-Fi. Over USB, opening the port resets the board and it then stays awake for 5 minutes. If your board does not reset, or you use Wi-Fi, press a key and connect right away: it stays awake while you are connected. See [Updating and watching the log](#updating-and-watching-the-log). |
 | The battery goes flat in days | The board draws current even when the chip sleeps. See [Battery and sleep](#battery-and-sleep). |
 | Typing a code does nothing | Is **Allow the device to perform Home Assistant actions** on? Then listen to `esphome.keypad_code` in Developer tools → Events and type a code. If no event appears, the problem is on the ESPHome side. |
