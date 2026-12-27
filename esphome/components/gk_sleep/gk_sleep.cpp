@@ -25,6 +25,11 @@ static const uint32_t WAKE_KEY_GRACE_MS = 250;
 static const uint32_t MAX_AWAKE_MS = 30000;
 // How long after connecting to wait for the debug setting before saying it is missing
 static const uint32_t DEBUG_STATE_WAIT_MS = 5000;
+// How long after the first client to wait for Home Assistant itself before saying it is missing
+static const uint32_t HA_CONNECT_WAIT_MS = 8000;
+// Another client only keeps the keypad awake once it has stayed connected this long. The ESPHome
+// dashboard checks devices with connections that last a fraction of a second.
+static const uint32_t OTHER_CLIENT_MIN_MS = 3000;
 static const uint32_t CHECK_EVERY_MS = 100;
 // A key held down this long is stuck (dirt, moisture). Sleep on a timer
 // instead, because a held key would wake the chip again at once.
@@ -222,14 +227,29 @@ void GkSleep::loop() {
       ESP_LOGI(TAG, "Connected to Home Assistant %" PRIu32 " ms after power-on", now);
   }
 
-  // Home Assistant normally sends the debug setting within a second of connecting
-  if (this->connected_at_ != 0 && !this->debug_state_received_ && !this->debug_state_warned_ &&
-      now - this->connected_at_ >= DEBUG_STATE_WAIT_MS) {
-    this->debug_state_warned_ = true;
-    ESP_LOGW(TAG,
-             "No Debug mode setting has come from Home Assistant%s%s. Check that this entity exists and is not "
-             "unavailable (the Garage Keypad integration must be 0.4.0 or later). Using the saved setting: %s.",
-             this->debug_entity_.empty() ? "" : " for ", this->debug_entity_.c_str(), this->debug_ ? "on" : "off");
+  // Home Assistant subscribes to entity states. A log viewer or an upload does not, so this tells them apart.
+  if (this->ha_connected_at_ == 0 && api::global_api_server != nullptr &&
+      api::global_api_server->is_connected_with_state_subscription())
+    this->ha_connected_at_ = now;
+
+  if (!this->debug_state_received_) {
+    if (this->ha_connected_at_ == 0) {
+      // Only some other client has connected so far
+      if (this->connected_at_ != 0 && !this->ha_missing_warned_ && now - this->connected_at_ >= HA_CONNECT_WAIT_MS) {
+        this->ha_missing_warned_ = true;
+        ESP_LOGW(TAG,
+                 "Home Assistant has not connected yet, so the Debug mode setting cannot reach the keypad. Using the "
+                 "saved setting: %s. Check that the keypad is online in Home Assistant.",
+                 this->debug_ ? "on" : "off");
+      }
+    } else if (!this->debug_state_warned_ && now - this->ha_connected_at_ >= DEBUG_STATE_WAIT_MS) {
+      // Home Assistant normally sends the debug setting within a second of connecting
+      this->debug_state_warned_ = true;
+      ESP_LOGW(TAG,
+               "Home Assistant is connected but sent no Debug mode setting%s%s. Check that this entity exists and is "
+               "not unavailable (the Garage Keypad integration must be 0.4.0 or later). Using the saved setting: %s.",
+               this->debug_entity_.empty() ? "" : " for ", this->debug_entity_.c_str(), this->debug_ ? "on" : "off");
+    }
   }
 
   if (this->sleeping_ || static_cast<int32_t>(now - this->next_check_) < 0)
@@ -237,14 +257,23 @@ void GkSleep::loop() {
   this->next_check_ = now + CHECK_EVERY_MS;
 
   // A log viewer or an upload is connected besides Home Assistant: stay awake while it is
-  const size_t others = this->other_clients_();
-  if (others != this->other_clients_seen_) {
-    ESP_LOGI(TAG, others > this->other_clients_seen_ ? "Another client connected. Staying awake while it is connected."
-                                                      : "Another client disconnected.");
-    this->other_clients_seen_ = others;
+  if (this->other_clients_() > 0) {
+    if (this->other_client_since_ == 0)
+      this->other_client_since_ = now;
+    // A quick status check from the ESPHome dashboard does not count, a log viewer or an upload does
+    if (now - this->other_client_since_ >= OTHER_CLIENT_MIN_MS) {
+      if (!this->other_client_held_) {
+        this->other_client_held_ = true;
+        ESP_LOGI(TAG, "Another client is connected. Staying awake while it is connected.");
+      }
+      this->last_activity_ = now;
+    }
+  } else {
+    if (this->other_client_held_)
+      ESP_LOGI(TAG, "Another client disconnected.");
+    this->other_client_held_ = false;
+    this->other_client_since_ = 0;
   }
-  if (others > 0)
-    this->last_activity_ = now;
 
   if (!this->should_sleep_(now))
     return;

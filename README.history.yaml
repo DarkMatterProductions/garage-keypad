@@ -36,3 +36,13 @@
     connecting to a sleeping keypad.
   version: "0.4.2"
   author: Claude Code
+- date: "2026-12-27"
+  summary: Correct the Chamberlain column pins and describe the new connection and warning rules.
+  details: >-
+    Chamberlain wiring and firmware tables now use TP8 on D13 (column 3) and
+    TP9 on D14 (column 4), and step 6 sets col3_pin, col4_pin and keypad_keys.
+    Debug mode and Updating and watching the log describe the two warnings and
+    that a client must stay connected for 3 seconds to keep the keypad awake.
+    Notes that Home Assistant may name the Debug mode switch differently.
+  version: "0.4.3"
+  author: Claude Code

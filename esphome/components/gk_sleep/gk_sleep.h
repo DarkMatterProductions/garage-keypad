@@ -69,7 +69,7 @@ class GkSleep : public Component
   bool should_sleep_(uint32_t now);
   void configure_wake_pins_();
   void log_boot_();
-  // Authenticated API clients other than the first (Home Assistant): a log viewer or an upload
+  // Authenticated API clients besides the first one: a log viewer or an upload (short checks are ignored by the caller)
   size_t other_clients_() const;
 
   bool enabled_{true};
@@ -88,7 +88,10 @@ class GkSleep : public Component
   bool debug_state_warned_{false};
   bool boot_logged_{false};
   bool service_session_{false};
-  size_t other_clients_seen_{0};
+  bool ha_missing_warned_{false};
+  uint32_t ha_connected_at_{0};
+  uint32_t other_client_since_{0};
+  bool other_client_held_{false};
   std::vector<std::string> boot_notes_;
 
   // The key that woke the keypad, until it has been handed on (0 if none)
