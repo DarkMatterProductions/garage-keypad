@@ -44,3 +44,21 @@
     keypad; the Chamberlain guide sets col3_pin and col4_pin.
   version: "0.4.3"
   author: Claude Code
+- date: "2026-12-27"
+  summary: Use A as Enter, and send a close request when nothing is typed.
+  details: >-
+    A now ends the code like #. With digits typed it sends the code; with
+    nothing typed it sends the close event. A # with nothing typed no longer
+    sends an empty code, so it cannot count as a failed attempt. B, C and D
+    still close the door. A has its own collector, enter_entry, because
+    on_result does not say which end key finished it, and each digit
+    collector empties the other.
+  version: "0.4.4"
+  author: Claude Code
+- date: "2026-12-27"
+  summary: Version number only, to match the integration.
+  details: >-
+    No firmware change. The integration now locks the keypad for 30 seconds
+    instead of 5 minutes after 5 wrong codes.
+  version: "0.4.5"
+  author: Claude Code

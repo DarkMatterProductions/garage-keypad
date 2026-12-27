@@ -46,3 +46,18 @@
     Notes that Home Assistant may name the Debug mode switch differently.
   version: "0.4.3"
   author: Claude Code
+- date: "2026-12-27"
+  summary: Document A as the Enter key.
+  details: >-
+    The keypad collects up to 8 digits, ended with A (Enter) or #. A with
+    nothing typed is a close request, as are B, C and D.
+  version: "0.4.4"
+  author: Claude Code
+- date: "2026-12-27"
+  summary: Document the 30 second lockout.
+  details: >-
+    Five wrong codes within 5 minutes now lock the keypad for 30 seconds
+    instead of 5 minutes. Updated the event table, the lockout test, the
+    limits and the troubleshooting row.
+  version: "0.4.5"
+  author: Claude Code
