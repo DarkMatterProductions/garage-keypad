@@ -79,9 +79,11 @@ void GkSleep::setup() {
     }
     this->boot_notes_.push_back(note);
   } else {
-    const char *what = cause == ESP_SLEEP_WAKEUP_UNDEFINED ? "power-on or a reset" : "the sleep timer";
-    snprintf(note, sizeof(note), "Started by %s, not by a key press", what);
+    const bool reset = cause == ESP_SLEEP_WAKEUP_UNDEFINED;
+    snprintf(note, sizeof(note), "Started by %s, not by a key press", reset ? "power-on or a reset" : "the sleep timer");
     this->boot_notes_.push_back(note);
+    // Opening the USB serial port resets the board. Stay awake so it can be updated or watched.
+    this->service_session_ = reset && this->service_ms_ > 0;
   }
 }
 
@@ -179,12 +181,26 @@ void GkSleep::log_boot_() {
     ESP_LOGI(TAG, "%s", note.c_str());
 }
 
+size_t GkSleep::other_clients_() const {
+  if (api::global_api_server == nullptr)
+    return 0;
+  size_t clients = 0;
+  for (const auto &client : api::global_api_server->active_clients()) {
+    if (client && client->is_authenticated())
+      clients++;
+  }
+  return clients > 1 ? clients - 1 : 0;
+}
+
 void GkSleep::loop() {
   const uint32_t now = millis();
 
   if (!this->first_loop_done_) {
     this->first_loop_done_ = true;
     this->first_loop_ms_ = now;
+    if (this->service_session_)
+      ESP_LOGI(TAG, "Started by power-on or a reset. Staying awake for %" PRIu32 " s so it can be updated or watched.",
+               this->service_ms_ / 1000);
   }
 
   // Hand on the key that woke us, unless the keypad component saw it itself
@@ -219,6 +235,17 @@ void GkSleep::loop() {
   if (this->sleeping_ || static_cast<int32_t>(now - this->next_check_) < 0)
     return;
   this->next_check_ = now + CHECK_EVERY_MS;
+
+  // A log viewer or an upload is connected besides Home Assistant: stay awake while it is
+  const size_t others = this->other_clients_();
+  if (others != this->other_clients_seen_) {
+    ESP_LOGI(TAG, others > this->other_clients_seen_ ? "Another client connected. Staying awake while it is connected."
+                                                      : "Another client disconnected.");
+    this->other_clients_seen_ = others;
+  }
+  if (others > 0)
+    this->last_activity_ = now;
+
   if (!this->should_sleep_(now))
     return;
 
@@ -241,6 +268,8 @@ void GkSleep::loop() {
 
 bool GkSleep::should_sleep_(uint32_t now) {
   if (this->ota_active_ || this->wake_key_ != 0)
+    return false;
+  if (this->service_session_ && now < this->service_ms_)
     return false;
   const bool cap_due = now - this->last_activity_ >= MAX_AWAKE_MS;
   bool idle_due;
@@ -303,8 +332,9 @@ void GkSleep::dump_config() {
   ESP_LOGCONFIG(TAG,
                 "Keypad sleep:\n"
                 "  Enabled: %s\n"
-                "  Awake time: %" PRIu32 " ms",
-                YESNO(this->enabled_), this->awake_ms_);
+                "  Awake time: %" PRIu32 " ms\n"
+                "  Service time: %" PRIu32 " ms",
+                YESNO(this->enabled_), this->awake_ms_, this->service_ms_);
 }
 
 }  // namespace esphome::gk_sleep
