@@ -15,6 +15,7 @@ A keypad-and-phone-tap entry system for a garage door, built from an ESP32, a nu
   - [Membrane keypad: DEVMO uredset-246](#membrane-keypad-devmo-uredset-246-the-model-used-in-this-documentation)
   - [Converting a Chamberlain/LiftMaster keypad board](#converting-a-chamberlainliftmaster-keypad-board)
 - [Battery and sleep](#battery-and-sleep)
+  - [Battery monitoring (optional)](#battery-monitoring-optional)
 - [Installation](#installation)
 - [Setting codes for people](#setting-codes-for-people)
 - [Testing that the keypad works](#testing-that-the-keypad-works)
@@ -291,8 +292,11 @@ Example check for the `TP13` wire: it should beep to the front `TP13`, stay sile
 |---|---|
 | Micro-USB socket | 5 V USB supply (charging **input**) |
 | `BAT` (JST) | LiPo battery. Check polarity against the silkscreen before plugging in. |
+| `BAT` (header pad) | 100 kΩ to ESP32 `D34`, for battery monitoring (optional) |
 | `5V` | ESP32 `VIN` |
 | `GND` | ESP32 `GND` |
+
+To report the battery to Home Assistant, also connect `BAT` to `D34` through a divider: see [Battery monitoring](#battery-monitoring-optional).
 
 `EN`, `LBO` and `VS` stay unconnected. Never wire `LBO` straight to an ESP32 pin: it sits at battery voltage.
 
@@ -382,7 +386,70 @@ The keypad sleeps whenever nothing is happening, so a small battery lasts longer
 - Most ESP32 development boards keep a USB-serial chip, a regulator and a power LED running all the time. That is typically several milliamps, which flattens a 450 mAh battery in days however well the chip sleeps. The figures here are typical ones, not measured on your board.
 - Each wake costs most while it reconnects to Wi-Fi. A static IP and `fast_connect` shorten it (see [Installation](#installation)).
 - Measure the idle current of your build with a meter in line with the battery. Under about 100 µA is a good result. If you see milliamps, the board or the power circuit is the cause, not the firmware.
+- To see the charge level in Home Assistant, add [Battery monitoring](#battery-monitoring-optional).
 - A charger or boost board such as the PowerBoost in the [Chamberlain conversion](#5-power) also draws current while idle. Check its figure in its data sheet.
+
+### Battery monitoring (optional)
+
+For a keypad powered by a single LiPo cell through a PowerBoost 1000C. It adds three entities to the ESPHome device: **Battery Voltage**, **Battery Level** (%) and **Battery Low**.
+
+**Extra parts**
+
+| Part | Qty | Notes |
+|---|---|---|
+| 100 kΩ resistor | 2 | 1% if you have them. |
+| 100 nF ceramic capacitor (marked `104`) | 1 | Recommended. It steadies the reading. Without it readings may jitter. |
+
+**Wiring**
+
+```
+PowerBoost BAT ── 100 kΩ ──┬── ESP32 D34 (GPIO34)
+                           ├── 100 kΩ ── GND
+                           └── 100 nF  ── GND
+```
+
+The divider halves the cell voltage, so a full 4.2 V reads as 2.1 V, inside the ESP32's usable range. It draws about 21 µA. Take `BAT` from the pad on the PowerBoost's breakout header, and leave the battery in the JST socket. **Never connect `BAT` or `LBO` straight to a GPIO.**
+
+**Firmware**
+
+Copy [`esphome/packages/battery.yaml`](esphome/packages/battery.yaml) into a `packages` folder next to your keypad's YAML, then add:
+
+```yaml
+packages:
+  battery: !include packages/battery.yaml
+```
+
+Include it only once the divider is wired: an unconnected GPIO34 reads noise.
+
+**What to expect**
+
+- The readings update each time the keypad wakes, and every 6 hours otherwise (`battery_report_interval`). Home Assistant keeps the last value while the keypad sleeps.
+- **Battery Low** turns on below 3.60 V (`battery_low_volts`) and off again above 3.70 V. The PowerBoost's own red LED comes on later, at 3.2 V.
+- Battery Level is an estimate from a typical LiPo curve. It reads high while the battery is charging.
+
+**Calibrate once.** With the battery connected, measure `BAT` to `GND` with a multimeter and set the meter reading divided by the shown voltage:
+
+```yaml
+substitutions:
+  battery_trim: "1.012"  # for example: meter 3.98 V, shown 3.93 V: 3.98 / 3.93
+```
+
+**Low-battery alert.** An example automation; use your own notify action:
+
+```yaml
+alias: Garage keypad battery low
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.garage_keypad_battery_low
+    to: "on"
+actions:
+  - action: notify.mobile_app_your_phone
+    data:
+      title: Garage keypad
+      message: "Battery low: {{ states('sensor.garage_keypad_battery_level') }} %"
+```
+
+The voltage and level logic has not yet been tested on real hardware.
 
 ## Installation
 
@@ -637,6 +704,7 @@ Leave it off when you are not testing: anyone who can read the log can read the 
 |---|---|
 | Status | The device's connection state |
 | WiFi Signal | Signal strength |
+| Battery Voltage, Battery Level, Battery Low | Only with [Battery monitoring](#battery-monitoring-optional) |
 
 ### Events
 

@@ -1,0 +1,8 @@
+- date: "2026-12-27"
+  summary: Add optional battery monitoring.
+  details: >-
+    Reads the LiPo cell on GPIO34 through a 100k/100k divider and reports
+    Battery Voltage, Battery Level and Battery Low. Wakes the keypad every
+    6 hours so the readings stay current while nobody uses it.
+  version: "0.4.0"
+  author: Claude Code

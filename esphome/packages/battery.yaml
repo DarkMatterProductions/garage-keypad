@@ -1,0 +1,81 @@
+# Optional battery monitoring for a keypad powered by a single LiPo cell through
+# an Adafruit PowerBoost 1000C. Only include this if the divider is wired: an
+# unconnected GPIO34 reads noise.
+#
+# Wiring: BAT -- 100k -- GPIO34 -- 100k -- GND, plus 100 nF from GPIO34 to GND
+# (recommended). See "Battery monitoring" in the README.
+#
+# Use it from garage-keypad.yaml:
+#   packages:
+#     battery: !include packages/battery.yaml
+substitutions:
+  # Multimeter reading at BAT divided by the Battery Voltage shown
+  battery_trim: "1.000"
+  # "Battery Low" turns on below this, and off again 0.1 V above it
+  battery_low_volts: "3.60"
+  # Also wake this often just to report the battery
+  battery_report_interval: 6h
+
+deep_sleep:
+  sleep_duration: ${battery_report_interval}
+
+globals:
+  - id: battery_is_low
+    type: bool
+    restore_value: true  # so the 0.1 V margin still works after sleeping
+    initial_value: "false"
+
+sensor:
+  - platform: adc
+    id: battery_voltage
+    name: Battery Voltage
+    pin: GPIO34  # ADC1: ADC2 does not work while Wi-Fi is on
+    attenuation: 12db
+    samples: 32
+    update_interval: 3s  # several readings in each 10 s awake window
+    accuracy_decimals: 2
+    entity_category: diagnostic
+    filters:
+      - lambda: |-
+          const float volts = x * 2.0f * ${battery_trim};  // undo the 1:1 divider
+          if (volts < 2.5f) return NAN;  // no battery, or the divider is not wired
+          return volts;
+
+  # Estimate from a typical LiPo discharge curve. It reads high while charging.
+  - platform: copy
+    source_id: battery_voltage
+    name: Battery Level
+    device_class: battery
+    unit_of_measurement: "%"
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    filters:
+      - calibrate_linear:
+          method: exact
+          datapoints:
+            - 3.45 -> 0
+            - 3.68 -> 10
+            - 3.74 -> 20
+            - 3.77 -> 30
+            - 3.79 -> 40
+            - 3.82 -> 50
+            - 3.87 -> 60
+            - 3.92 -> 70
+            - 3.98 -> 80
+            - 4.06 -> 90
+            - 4.20 -> 100
+      - clamp:
+          min_value: 0
+          max_value: 100
+
+binary_sensor:
+  - platform: template
+    name: Battery Low
+    device_class: battery  # "on" means low
+    entity_category: diagnostic
+    lambda: |-
+      const float volts = id(battery_voltage).state;
+      if (std::isnan(volts)) return {};
+      if (volts < ${battery_low_volts}f) id(battery_is_low) = true;
+      else if (volts > ${battery_low_volts}f + 0.1f) id(battery_is_low) = false;
+      return id(battery_is_low);
