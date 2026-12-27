@@ -20,3 +20,11 @@
     security note for debug logging.
   version: "0.4.0"
   author: Claude Code
+- date: "2026-12-27"
+  summary: Explain the debug setting log lines and a missing-setting warning.
+  details: >-
+    Debug mode section lists the lines logged even when Debug mode is off and
+    what the warning means. Added a troubleshooting row for key presses that
+    are not shown in the log.
+  version: "0.4.1"
+  author: Claude Code

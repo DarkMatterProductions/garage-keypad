@@ -10,3 +10,13 @@
     wake. The NFC component gained is_busy() so a tag write is never cut off.
   version: "0.4.0"
   author: Claude Code
+- date: "2026-12-27"
+  summary: Always log which debug setting is in use, and warn when none arrives.
+  details: >-
+    The keypad logs "Debug mode is on/off (saved setting)" at every start and
+    "Debug mode is on/off (from Home Assistant: <entity>)" when the setting
+    arrives. If Home Assistant sends none within 5 s of connecting, gk_sleep
+    logs a warning naming the entity (new debug_entity option, set from the
+    debug_entity substitution). Debug mode itself behaves as before.
+  version: "0.4.1"
+  author: Claude Code

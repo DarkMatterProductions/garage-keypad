@@ -8,7 +8,7 @@ A Home Assistant custom integration (installed with HACS) plus ESPHome firmware 
 
 ## Version
 
-0.4.0. The manifest, `const.py` and the firmware's `firmware_version` must match. `scripts/check_versions.py` checks this and `scripts/bump_version.py` changes them together.
+0.4.1. The manifest, `const.py` and the firmware's `firmware_version` must match. `scripts/check_versions.py` checks this and `scripts/bump_version.py` changes them together.
 
 ## Layout
 
@@ -30,7 +30,7 @@ A Home Assistant custom integration (installed with HACS) plus ESPHome firmware 
 - The keypad deep-sleeps after `awake_time` (10 s) with no key press and no connection activity. A key press wakes it on the column pins. `gk_sleep` rescans the matrix early in the boot to recover the key that woke it and passes it to the key collectors. If the finger has lifted, the key is lost and the first digit is missing.
 - Nothing wakes it over Wi-Fi. USB usually resets the board. It does not sleep during OTA, an NFC tag write or a held key. A key held for a minute switches to a timer sleep.
 - A phone tap needs a key press first (`*` or a digit, not `A`-`D`). The integration's `TAP_WAIT` is 8 s so a tap right after the wake key still finds the keypad's detection message.
-- **Debug mode** is a switch owned by the integration (stored in its settings, admin only, shown on the Garage Keypad device). The firmware reads it from Home Assistant (`debug_entity` substitution), caches it in flash, and when on logs each key press (digits as typed) and wake details to the ESPHome log.
+- **Debug mode** is a switch owned by the integration (stored in its settings, admin only, shown on the Garage Keypad device). The firmware reads it from Home Assistant (`debug_entity` substitution), caches it in flash, and when on logs each key press (digits as typed) and wake details to the ESPHome log. Since 0.4.1 the firmware always logs which debug setting it uses (saved, then from Home Assistant) and warns if Home Assistant sends none within 5 s of connecting.
 - Not verified on hardware yet: the wake key capture rate, the idle current, and the ESPHome pin-hold behaviour. The code compiles and its config validates, but only a bench test shows them.
 
 ## Events

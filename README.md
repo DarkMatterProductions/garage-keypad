@@ -631,6 +631,12 @@ Turn on **Debug mode** to see what the keypad is doing in the ESPHome log (the d
 
 Leave it off when you are not testing: anyone who can read the log can read the codes.
 
+Even with Debug mode off, the log always says which setting the keypad is using, so you can tell why key presses are not shown:
+
+- `Debug mode is off (saved setting)` is logged at every start, using the copy kept in flash.
+- `Debug mode is on (from Home Assistant: switch.garage_keypad_debug_mode)` is logged once Home Assistant has sent the setting.
+- If nothing arrives within 5 seconds of connecting, a warning names the entity it was waiting for. Check that the entity exists in Home Assistant (the integration must be 0.4.0 or later) and, if its ID is different, set the `debug_entity` substitution to match.
+
 ### Entities from the ESPHome device
 
 | Entity | Values |
@@ -697,6 +703,7 @@ The firmware and the integration are one product with one version number. A chan
 | No keypad in the device list | The keypad must be adopted in the ESPHome integration first, and online. |
 | The keypad is "unavailable" or "disconnected" in Home Assistant | It is asleep. That is normal between uses. Press a key to wake it. |
 | The first code after a pause is wrong, later ones work | The key that woke it was released before it could be read, so the first digit was lost. Press the first key firmly, and turn on **Debug mode** to see whether the wake key was read. |
+| Key presses are not shown in the log with Debug mode on | Read the first lines after a wake. `Debug mode is off (saved setting)` followed by a warning that no setting came from Home Assistant means the keypad cannot see the switch: update the integration to 0.4.0 or later and restart Home Assistant, or set the `debug_entity` substitution to the switch's real entity ID. |
 | Cannot connect the ESPHome log or an update | The keypad is asleep and cannot be woken over Wi-Fi. Press a key, then connect within 10 seconds. A USB connection usually resets the board and wakes it. |
 | The battery goes flat in days | The board draws current even when the chip sleeps. See [Battery and sleep](#battery-and-sleep). |
 | Typing a code does nothing | Is **Allow the device to perform Home Assistant actions** on? Then listen to `esphome.keypad_code` in Developer tools → Events and type a code. If no event appears, the problem is on the ESPHome side. |
