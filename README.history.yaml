@@ -20,3 +20,11 @@
     security note for debug logging.
   version: "0.4.0"
   author: Claude Code
+- date: "2026-12-27"
+  summary: Document optional battery monitoring.
+  details: >-
+    Added a Battery monitoring section (divider wiring, the battery package,
+    calibration and a low-battery automation), updated the power wiring in the
+    Chamberlain conversion and its diagram, and listed the new entities.
+  version: "0.4.0"
+  author: Claude Code

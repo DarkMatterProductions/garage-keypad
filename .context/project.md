@@ -1,6 +1,6 @@
 # Garage Keypad: current state
 
-Last updated: 2026-12-26
+Last updated: 2026-12-27
 
 ## What it is
 
@@ -13,7 +13,7 @@ A Home Assistant custom integration (installed with HACS) plus ESPHome firmware 
 ## Layout
 
 - `custom_components/garage_keypad/`: the integration. `manager.py` holds the access logic. Platforms are event, sensor and switch. `websocket.py` serves the dashboard card in `www/card.js`. Bundled blueprints in `blueprints/` are copied into the Home Assistant config folder on startup.
-- `esphome/`: `garage-keypad.yaml`, the `gk_nfc_tag` component and the `gk_sleep` component (deep sleep, key wake and wake-key recovery). `garage-keypad.history.yaml` is its change history.
+- `esphome/`: `garage-keypad.yaml`, the `gk_nfc_tag` component and the `gk_sleep` component (deep sleep, key wake and wake-key recovery). `garage-keypad.history.yaml` is its change history. `packages/battery.yaml` is the optional battery monitor (GPIO34).
 - `tests/`: unit tests, run with `python -I tests/test_manager.py` and `python -I tests/test_blueprint_sync.py`.
 - `docs/images/chamberlain-keypad/`: images for the README's Chamberlain conversion guide.
 - `docs/registry/history-schema.yaml`: the keys allowed in history files.
@@ -42,7 +42,8 @@ A Home Assistant custom integration (installed with HACS) plus ESPHome firmware 
 ## Open work
 
 - **Bench checkpoint for sleep.** Flash a build, then measure how often the wake key is captured (turn on Debug mode and read the log) and the idle current with a meter. If capture is poor, decide between accepting it and flagging unidentified wakes so they do not count towards the lockout. That second option weakens the lockout slightly.
-- Not included: a battery-voltage sensor in Home Assistant.
+- **Bench checkpoint for battery monitoring** (`esphome/packages/battery.yaml`): calibrate, check the readings, and check the 6 hour wake.
+- The stuck-key timer fix in `gk_sleep` reaches users with the next release tag.
 
 ## Process
 

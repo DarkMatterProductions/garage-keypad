@@ -212,6 +212,8 @@ void GkSleep::loop() {
       return;
     ESP_LOGW(TAG, "A key has been held for a minute. Sleeping on a timer until it is released.");
     this->timer_only_ = true;
+    // A configured sleep_duration would otherwise replace the stuck key timer
+    this->deep_sleep_->set_sleep_duration(STUCK_KEY_SLEEP_US / 1000);
   } else {
     this->stuck_since_ = 0;
   }
