@@ -45,7 +45,7 @@ SECOND_STEP_WINDOW = 60
 # Wrong codes at the keypad
 MAX_FAILURES = 5
 FAILURE_WINDOW = 300  # seconds
-LOCKOUT_TIME = 300  # seconds
+LOCKOUT_TIME = 30  # seconds
 
 # Code changes by non-admins (stops guessing others' codes via "already used")
 MAX_CHANGES = 5

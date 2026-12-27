@@ -108,7 +108,7 @@ A keypad that is asleep still cannot be reached over Wi-Fi. If your board does n
 |---|---|
 | Code matches a Person | `granted` (or `awaiting_second` if that Person's rule needs both) |
 | Code matches nobody | `denied`, reason `unknown_code` |
-| 5 wrong codes within 5 minutes | `locked_out` for 5 minutes. **All** codes are refused during this time, including correct ones. |
+| 5 wrong codes within 5 minutes | `locked_out` for 30 seconds. **All** codes are refused during this time, including correct ones. |
 | Phone tap by a user linked to a Person | `granted` (or `awaiting_second`) |
 | Phone tap, but **Phone tap** is switched off | `denied`, reason `phone_disabled` |
 | Phone tap by a user with no Person | `denied`, reason `no_person` |
@@ -558,12 +558,12 @@ Reasons you may see instead are listed in [Decision rules](#decision-rules). The
 
 ### 8. Lockout
 
-Do this last, because it blocks the keypad for 5 minutes.
+Do this last, because it blocks the keypad for 30 seconds.
 
 1. Type a wrong code 5 times within 5 minutes.
 2. The fifth gives `result: locked_out` with `reason: too_many_failures`.
 3. Type your **correct** code. It is still refused (`locked_out`, reason `locked_out`).
-4. Wait 5 minutes, or reload the integration (the entry's three-dot menu, **Reload**), then confirm your correct code works again.
+4. Wait 30 seconds, or reload the integration (the entry's three-dot menu, **Reload**), then confirm your correct code works again.
 
 ### 9. Your automation
 
@@ -703,7 +703,7 @@ The firmware and the integration are one product with one version number. A chan
 
 - **Codes are stored as salted scrypt hashes**, never in plain text. But a code has at most 8 digits, so anyone who obtains the hashes (for example from a backup of your Home Assistant config) can recover the codes quickly. Treat backups as sensitive.
 - **The typed code travels in a Home Assistant event.** Anything that can listen to the event bus, including Developer tools and logs, can see it.
-- **There is a lockout.** 5 wrong codes within 5 minutes block the keypad for 5 minutes, for everyone. It also means someone can lock your family out by guessing at the keypad.
+- **There is a lockout.** 5 wrong codes within 5 minutes block the keypad for 30 seconds, for everyone. It also means someone can lock your family out by guessing at the keypad.
 - **Phone taps rely on the user's Home Assistant login.** The tag URL is public, which is fine because only a scan from a signed-in user's phone app counts, and only if the keypad also saw a phone.
 - **Debug mode logs the digits you type.** Anyone who can read the ESPHome log can read them. Only administrators can switch it on by hand, and it should be off in normal use.
 - Only administrators can switch **Phone tap** off by hand, because turning it off lets "phone and code" people in with a code alone.
@@ -722,7 +722,7 @@ The firmware and the integration are one product with one version number. A chan
 | The battery goes flat in days | The board draws current even when the chip sleeps. See [Battery and sleep](#battery-and-sleep). |
 | Typing a code does nothing | Is **Allow the device to perform Home Assistant actions** on? Then listen to `esphome.keypad_code` in Developer tools → Events and type a code. If no event appears, the problem is on the ESPHome side. |
 | The event appears but the result is `denied` / `unknown_code` | The code must belong to a Person (set it in the card), and the keypad must be the device chosen in the integration entry. Events from other ESPHome devices are ignored. |
-| Every code is refused | You may be locked out. Wait 5 minutes or reload the integration. |
+| Every code is refused | You may be locked out. Wait 30 seconds or reload the integration. |
 | Phone tap gives `no_person` | The scanning user must be linked to a Person. |
 | Phone tap gives `phone_not_at_keypad` | The app reported the scan but the keypad did not see a phone within 30 seconds. Check `esphome.keypad_nfc_tap` fires when you tap. |
 | Phone tap gives `phone_disabled` | The **Phone tap** switch is off. |
