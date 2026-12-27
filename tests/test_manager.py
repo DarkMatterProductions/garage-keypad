@@ -174,6 +174,39 @@ class ManagerTests(unittest.IsolatedAsyncioTestCase):
             await self.mgr.async_set_rule("a", const.RULE_BOTH)
         self.assertEqual(ctx.exception.key, "no_login")
 
+    async def test_debug_mode_defaults_off_and_can_be_changed(self):
+        saves = []
+
+        async def save():
+            saves.append(self.mgr.debug_enabled)
+
+        self.mgr._async_save = save
+        self.assertFalse(self.mgr.debug_enabled)
+        with patch.object(manager, "async_dispatcher_send") as send:
+            await self.mgr.async_set_debug_enabled(True)
+            self.assertTrue(self.mgr.debug_enabled)
+            send.assert_called_once_with(self.hass, const.SIGNAL_SETTINGS)
+            # Setting it to what it already is neither saves nor notifies
+            await self.mgr.async_set_debug_enabled(True)
+            send.assert_called_once()
+            await self.mgr.async_set_debug_enabled(False)
+        self.assertFalse(self.mgr.debug_enabled)
+        self.assertEqual(saves, [True, False])
+
+    async def test_debug_mode_is_saved_with_the_other_settings(self):
+        stored = []
+
+        async def fake_save(data):
+            stored.append(data)
+
+        saver = MagicMock()
+        saver.async_save = fake_save
+        self.mgr._store = saver
+        del self.mgr._async_save  # use the real method again
+        self.mgr.debug_enabled = True
+        await self.mgr._async_save()
+        self.assertTrue(stored[0]["debug_enabled"])
+
     async def test_history_is_bounded(self):
         for _ in range(const.HISTORY_LIMIT + 10):
             self.mgr._record(const.RESULT_DENIED, [const.METHOD_CODE])

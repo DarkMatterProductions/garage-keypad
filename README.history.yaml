@@ -1,0 +1,22 @@
+- date: "2026-12-26"
+  summary: Split keypad hardware docs in two and add the Chamberlain/LiftMaster conversion guide.
+  details: >-
+    Added a Keypad hardware section with the DEVMO uredset-246 membrane keypad
+    (moved from Parts list and Wiring) and a conversion guide for the
+    Chamberlain/LiftMaster 014D0974C board, with six images under
+    docs/images/chamberlain-keypad/. The NFC board now has its own optional
+    subsection under Wiring, and the Parts list, "What it does" table and
+    Installation note that it is optional.
+  version: "0.3.1"
+  author: Claude Code
+- date: "2026-12-26"
+  summary: Document the debug switch, sleep and wake behaviour, and battery use.
+  details: >-
+    Added the Debug mode switch and Debug mode section, a Sleep and wake
+    subsection under How it works, and a Battery and sleep section. The
+    Installation step now lists Wi-Fi settings that shorten a wake. The
+    Chamberlain conversion now changes the keypad_keys substitution instead of
+    the matrix_keypad block. Added troubleshooting rows, limitations and a
+    security note for debug logging.
+  version: "0.4.0"
+  author: Claude Code

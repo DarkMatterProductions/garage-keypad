@@ -1,0 +1,12 @@
+- date: "2026-12-26"
+  summary: Sleep between uses, wake on a key press, and add a debug key log.
+  details: >-
+    Added the gk_sleep component and a deep_sleep block. The keypad now sleeps
+    after awake_time (10 s) of inactivity and wakes when a key is pressed, and
+    the key that woke it is passed to the key collectors. Keypad pins and the
+    key map are now substitutions. Debug mode is read from the Home Assistant
+    switch named by debug_entity and cached in flash, and when on it logs each
+    key press. Set the CPU to 80 MHz and shortened the bootloader for a faster
+    wake. The NFC component gained is_busy() so a tag write is never cut off.
+  version: "0.4.0"
+  author: Claude Code

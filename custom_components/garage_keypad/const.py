@@ -1,7 +1,7 @@
 """Constants for the Garage Keypad integration."""
 
 DOMAIN = "garage_keypad"
-VERSION = "0.3.1"
+VERSION = "0.4.0"
 
 CONF_KEYPAD_DEVICE = "keypad_device_id"
 
@@ -34,7 +34,9 @@ MAX_CODE_LENGTH = 8
 
 # Phone taps
 TAP_WINDOW = 30  # a scan must arrive this soon after the keypad detects a phone
-TAP_WAIT = 3  # how long a scan waits for a late detection message
+# How long a scan waits for a late detection message. A keypad woken by a key
+# press may still be reconnecting to Wi-Fi when the phone's scan arrives.
+TAP_WAIT = 8
 REPEAT_COOLDOWN = 5  # ignore the same person's phone repeating this quickly
 
 # "Both" rule: time allowed between the two steps

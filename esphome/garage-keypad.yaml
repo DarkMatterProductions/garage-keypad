@@ -1,20 +1,50 @@
 # Input-only keypad: forwards typed digits and "a phone is here" to
 # Home Assistant. No codes, users, or access decisions live on this device.
+# It sleeps between uses to save battery: a key press wakes it.
 substitutions:
   # Released together with the Home Assistant integration: this must equal the
   # version in custom_components/garage_keypad/manifest.json. Do not override it.
-  firmware_version: "0.3.1"
+  firmware_version: "0.4.0"
   # Any 8-40 letters, digits, - or _. It is readable by any phone (not secret).
   nfc_tag_id: "gk-front-garage-01"
+  # Sleep between uses. "false" keeps the keypad awake all the time.
+  sleep_enabled: "true"
+  # How long the keypad stays awake after the last key press or after it
+  # connects to Home Assistant, whichever is later.
+  awake_time: 10s
+  # The Garage Keypad "Debug mode" switch, as Home Assistant names it. Change
+  # this if you renamed the switch.
+  debug_entity: switch.garage_keypad_debug_mode
+  # Keypad wiring. Sleeping needs pins that stay usable while asleep (GPIO
+  # 0, 2, 4, 12, 13, 14, 15, 25, 26, 27, 32 or 33).
+  row1_pin: "4"
+  row2_pin: "32"
+  row3_pin: "33"
+  row4_pin: "25"
+  col1_pin: "26"
+  col2_pin: "27"
+  col3_pin: "14"
+  col4_pin: "13"
+  # The keys, row by row from the top left. Change this for a different keypad.
+  keypad_keys: "123A456B789C*0#D"
 
 esphome:
   name: garage-keypad
   friendly_name: Garage Keypad
+  on_boot:
+    priority: 500  # after the saved debug setting is restored, before Wi-Fi
+    then:
+      - lambda: id(gk).set_debug(id(debug_mode));
 
 esp32:
   board: esp32dev
+  cpu_frequency: 80MHz  # plenty for a keypad, and it uses less power
   framework:
     type: esp-idf
+    sdkconfig_options:
+      # Faster wake-up, so the key that woke the keypad is more likely to still be down
+      CONFIG_BOOTLOADER_SKIP_VALIDATE_IN_DEEP_SLEEP: "y"
+      CONFIG_BOOTLOADER_LOG_LEVEL_NONE: "y"
 
 external_components:
   - source:
@@ -22,18 +52,36 @@ external_components:
       url: https://github.com/DarkMatterProductions/garage-keypad
       ref: v${firmware_version}
       path: esphome/components
-    components: [gk_nfc_tag]
+    components: [gk_nfc_tag, gk_sleep]
   # Working from a local checkout instead? Use this and remove the block above:
   # - source:
   #     type: local
   #     path: components
 
 logger:
-  level: INFO  # keeps key presses out of debug logs
+  level: INFO  # key presses are only logged when Debug mode is on
+
+# Debug mode lives in Home Assistant (the Garage Keypad "Debug mode" switch) so
+# it can be changed while the keypad sleeps. The keypad keeps a copy, so it
+# knows the setting before it has reconnected.
+globals:
+  - id: debug_mode
+    type: bool
+    restore_value: true
+    initial_value: "false"
 
 binary_sensor:
   - platform: status
     name: Status
+  - platform: homeassistant
+    id: ha_debug_mode
+    entity_id: ${debug_entity}
+    internal: true
+    on_state:
+      then:
+        - lambda: |-
+            id(debug_mode) = x;
+            id(gk).set_debug(x);
 
 sensor:
   - platform: wifi_signal
@@ -44,6 +92,7 @@ i2c:
   scl: GPIO22
 
 gk_nfc_tag:
+  id: nfc
   tag_id: ${nfc_tag_id}
   on_tap:
     - homeassistant.event:
@@ -56,17 +105,47 @@ gk_nfc_tag:
 matrix_keypad:
   id: keypad
   rows:
-    - pin: GPIO4
-    - pin: GPIO32
-    - pin: GPIO33
-    - pin: GPIO25
+    - pin: GPIO${row1_pin}
+    - pin: GPIO${row2_pin}
+    - pin: GPIO${row3_pin}
+    - pin: GPIO${row4_pin}
   columns:
-    - pin: GPIO26
-    - pin: GPIO27
-    - pin: GPIO14
-    - pin: GPIO13
-  keys: "123A456B789C*0#D"
+    - pin: GPIO${col1_pin}
+    - pin: GPIO${col2_pin}
+    - pin: GPIO${col3_pin}
+    - pin: GPIO${col4_pin}
+  keys: ${keypad_keys}
   debounce_time: 20
+  on_key:
+    - lambda: |-
+        id(gk).note_key(x);
+        if (id(debug_mode)) ESP_LOGI("keypad", "Key pressed: %c", x);
+
+# Sleeps when nothing has happened for ${awake_time}. A key press wakes it, and
+# the key that woke it is passed on as the first key of the code.
+deep_sleep:
+
+gk_sleep:
+  id: gk
+  enabled: ${sleep_enabled}
+  rows:
+    - ${row1_pin}
+    - ${row2_pin}
+    - ${row3_pin}
+    - ${row4_pin}
+  columns:
+    - ${col1_pin}
+    - ${col2_pin}
+    - ${col3_pin}
+    - ${col4_pin}
+  keys: ${keypad_keys}
+  awake_time: ${awake_time}
+  # Do not cut the power while the tag is being written or a phone is at it
+  busy_while: !lambda 'return id(nfc).is_busy();'
+  on_wake_key:
+    - lambda: |-
+        id(pin_entry).send_key(x);
+        id(close_entry).send_key(x);
 
 key_collector:
   - id: pin_entry
