@@ -35,6 +35,8 @@ class GkSleep : public Component
   void set_keys(const std::string &keys) { this->keys_ = keys; }
   void set_awake_time(uint32_t ms) { this->awake_ms_ = ms; }
   // The Home Assistant entity the debug setting comes from (only used in log messages)
+  // How long a start by power-on or reset stays awake (0 turns this off)
+  void set_service_time(uint32_t ms) { this->service_ms_ = ms; }
   void set_debug_entity(const std::string &entity) { this->debug_entity_ = entity; }
   void set_deep_sleep(deep_sleep::DeepSleepComponent *sleeper) { this->deep_sleep_ = sleeper; }
   void set_busy_check(std::function<bool()> &&check) { this->busy_check_ = std::move(check); }
@@ -67,12 +69,15 @@ class GkSleep : public Component
   bool should_sleep_(uint32_t now);
   void configure_wake_pins_();
   void log_boot_();
+  // Authenticated API clients other than the first (Home Assistant): a log viewer or an upload
+  size_t other_clients_() const;
 
   bool enabled_{true};
   std::vector<uint8_t> rows_;
   std::vector<uint8_t> columns_;
   std::string keys_;
   uint32_t awake_ms_{10000};
+  uint32_t service_ms_{300000};
   deep_sleep::DeepSleepComponent *deep_sleep_{nullptr};
   std::function<bool()> busy_check_{};
   Trigger<uint8_t> wake_key_trigger_;
@@ -82,6 +87,8 @@ class GkSleep : public Component
   bool debug_state_received_{false};
   bool debug_state_warned_{false};
   bool boot_logged_{false};
+  bool service_session_{false};
+  size_t other_clients_seen_{0};
   std::vector<std::string> boot_notes_;
 
   // The key that woke the keypad, until it has been handed on (0 if none)

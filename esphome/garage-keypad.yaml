@@ -4,7 +4,7 @@
 substitutions:
   # Released together with the Home Assistant integration: this must equal the
   # version in custom_components/garage_keypad/manifest.json. Do not override it.
-  firmware_version: "0.4.1"
+  firmware_version: "0.4.2"
   # Any 8-40 letters, digits, - or _. It is readable by any phone (not secret).
   nfc_tag_id: "gk-front-garage-01"
   # Sleep between uses. "false" keeps the keypad awake all the time.
@@ -12,6 +12,9 @@ substitutions:
   # How long the keypad stays awake after the last key press or after it
   # connects to Home Assistant, whichever is later.
   awake_time: 10s
+  # How long it stays awake after power-on or a reset, which is what opening the
+  # USB serial port does, so it can be updated or watched. 0s turns this off.
+  service_time: 5min
   # The Garage Keypad "Debug mode" switch, as Home Assistant names it. Change
   # this if you renamed the switch.
   debug_entity: switch.garage_keypad_debug_mode
@@ -144,6 +147,7 @@ gk_sleep:
     - ${col4_pin}
   keys: ${keypad_keys}
   awake_time: ${awake_time}
+  service_time: ${service_time}
   # Do not cut the power while the tag is being written or a phone is at it
   busy_while: !lambda 'return id(nfc).is_busy();'
   on_wake_key:

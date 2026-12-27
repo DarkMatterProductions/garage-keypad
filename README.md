@@ -84,7 +84,16 @@ The keypad sleeps between uses to save battery. See [Battery and sleep](#battery
 - **A key press wakes it**, and that key counts as the first key of the code. The keypad then reconnects to Wi-Fi, which takes a few seconds. Keys typed in the meantime are kept.
 - It goes back to sleep **10 seconds** after the last key press or after it connects to Home Assistant, whichever is later.
 - **A phone tap needs a key press first.** Press `*` or a digit to wake it, then tap. Do not use `A`-`D`, which send a close request.
-- Nothing can wake it over Wi-Fi. To use the ESPHome log or an update over Wi-Fi, press a key and connect within the 10 seconds. USB usually resets the board, which wakes it.
+- Nothing can wake it over Wi-Fi, and USB data cannot wake it either. See [Updating and watching the log](#updating-and-watching-the-log) for what keeps it awake.
+
+### Updating and watching the log
+
+Two things keep the keypad awake so you have time to work on it:
+
+- **Power-on or a reset starts a service session.** Opening the USB serial port from ESPHome (a log, or an upload over USB) resets most boards, and so do the reset button and plugging in the battery. After any of these the keypad stays awake for `service_time` (5 minutes by default). Set the `service_time` substitution to `0s` to turn this off. The log says `Started by power-on or a reset. Staying awake for 300 s...`. A reset after an over-the-air update does the same.
+- **A second connection keeps it awake.** Home Assistant is one connection. While anything else is connected, such as the ESPHome log viewer or an upload over Wi-Fi, the keypad stays awake, and goes back to sleep `awake_time` after the last one leaves. To use this, press a key to wake it and connect right away.
+
+A keypad that is asleep still cannot be reached over Wi-Fi. If your board does not reset when the USB port opens, press a key and connect within 10 seconds, or hold a key while you start the upload.
 
 ### Phone taps
 
@@ -371,7 +380,7 @@ The keypad sleeps whenever nothing is happening, so a small battery lasts longer
 | | |
 |---|---|
 | Wakes when | A key is pressed. It cannot be woken over Wi-Fi. |
-| Stays awake | 10 seconds after the last key press or after it connects to Home Assistant, whichever is later. Change this with the `awake_time` substitution. |
+| Stays awake | 10 seconds after the last key press or after it connects to Home Assistant, whichever is later. Change this with the `awake_time` substitution. It stays awake longer while another client is connected, and for `service_time` (5 minutes) after power-on or a reset. |
 | Never sleeps during | An update over Wi-Fi, a write to the NFC chip, or while a key is held down |
 | Turn sleep off | Set the `sleep_enabled` substitution to `"false"` |
 
@@ -627,7 +636,7 @@ Turn on **Debug mode** to see what the keypad is doing in the ESPHome log (the d
 - Each key press is logged, for example `Key pressed: 5`. The digits of a code are logged as typed.
 - Each wake is explained: whether a key woke it, which key it read, and how long it took to connect.
 - The switch lives in Home Assistant, so you can change it while the keypad sleeps. The keypad picks it up the next time it wakes and connects, and keeps the setting.
-- The keypad still sleeps in debug mode. Press a key, then connect the log within the 10 seconds it is awake.
+- The keypad still sleeps in debug mode. Open the log over USB (which resets the board and keeps it awake for 5 minutes), or press a key and connect the log right away: it stays awake while the log is connected. See [Updating and watching the log](#updating-and-watching-the-log).
 
 Leave it off when you are not testing: anyone who can read the log can read the codes.
 
@@ -704,7 +713,7 @@ The firmware and the integration are one product with one version number. A chan
 | The keypad is "unavailable" or "disconnected" in Home Assistant | It is asleep. That is normal between uses. Press a key to wake it. |
 | The first code after a pause is wrong, later ones work | The key that woke it was released before it could be read, so the first digit was lost. Press the first key firmly, and turn on **Debug mode** to see whether the wake key was read. |
 | Key presses are not shown in the log with Debug mode on | Read the first lines after a wake. `Debug mode is off (saved setting)` followed by a warning that no setting came from Home Assistant means the keypad cannot see the switch: update the integration to 0.4.0 or later and restart Home Assistant, or set the `debug_entity` substitution to the switch's real entity ID. |
-| Cannot connect the ESPHome log or an update | The keypad is asleep and cannot be woken over Wi-Fi. Press a key, then connect within 10 seconds. A USB connection usually resets the board and wakes it. |
+| Cannot connect the ESPHome log or an update | The keypad is asleep and cannot be woken over Wi-Fi. Over USB, opening the port resets the board and it then stays awake for 5 minutes. If your board does not reset, or you use Wi-Fi, press a key and connect right away: it stays awake while you are connected. See [Updating and watching the log](#updating-and-watching-the-log). |
 | The battery goes flat in days | The board draws current even when the chip sleeps. See [Battery and sleep](#battery-and-sleep). |
 | Typing a code does nothing | Is **Allow the device to perform Home Assistant actions** on? Then listen to `esphome.keypad_code` in Developer tools → Events and type a code. If no event appears, the problem is on the ESPHome side. |
 | The event appears but the result is `denied` / `unknown_code` | The code must belong to a Person (set it in the card), and the keypad must be the device chosen in the integration entry. Events from other ESPHome devices are ignored. |

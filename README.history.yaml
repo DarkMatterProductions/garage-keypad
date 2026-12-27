@@ -28,3 +28,11 @@
     are not shown in the log.
   version: "0.4.1"
   author: Claude Code
+- date: "2026-12-27"
+  summary: Document the service session and the keep-awake connection.
+  details: >-
+    Added an Updating and watching the log section. Updated Sleep and wake,
+    the Battery and sleep table, Debug mode and the troubleshooting row for
+    connecting to a sleeping keypad.
+  version: "0.4.2"
+  author: Claude Code

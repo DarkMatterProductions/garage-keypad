@@ -3,7 +3,9 @@
 The keypad sleeps most of the time. A key press wakes it, and this component
 reads the matrix at the start of the boot to find out which key it was, so the
 key can be passed on as the first key of the code. It sleeps again once nothing
-has happened for `awake_time`.
+has happened for `awake_time`. A start by power-on or reset (what opening the USB
+serial port does) stays awake for `service_time` so the keypad can be updated
+or watched, and another API client (the ESPHome log or an upload) keeps it awake.
 """
 
 from esphome import automation
@@ -24,6 +26,7 @@ CONF_BUSY_WHILE = "busy_while"
 CONF_ON_WAKE_KEY = "on_wake_key"
 CONF_DEEP_SLEEP_ID = "deep_sleep_id"
 CONF_DEBUG_ENTITY = "debug_entity"
+CONF_SERVICE_TIME = "service_time"
 
 # ESP32 pins that can be driven (rows) or pulled down (columns) while asleep
 RTC_PINS = {0, 2, 4, 12, 13, 14, 15, 25, 26, 27, 32, 33}
@@ -68,6 +71,10 @@ CONFIG_SCHEMA = cv.All(
                 CONF_AWAKE_TIME, default="10s"
             ): cv.positive_time_period_milliseconds,
             cv.Optional(CONF_DEBUG_ENTITY, default=""): cv.string,
+            # 0s turns the service session off
+            cv.Optional(
+                CONF_SERVICE_TIME, default="5min"
+            ): cv.positive_time_period_milliseconds,
             cv.Optional(CONF_BUSY_WHILE): cv.returning_lambda,
             cv.Optional(CONF_ON_WAKE_KEY): automation.validate_automation({}),
         }
@@ -88,6 +95,7 @@ async def to_code(config):
     cg.add(var.set_keys(config[CONF_KEYS]))
     cg.add(var.set_awake_time(config[CONF_AWAKE_TIME]))
     cg.add(var.set_debug_entity(config[CONF_DEBUG_ENTITY]))
+    cg.add(var.set_service_time(config[CONF_SERVICE_TIME]))
     sleeper = await cg.get_variable(config[CONF_DEEP_SLEEP_ID])
     cg.add(var.set_deep_sleep(sleeper))
     if CONF_BUSY_WHILE in config:
