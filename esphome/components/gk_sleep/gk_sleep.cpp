@@ -23,6 +23,8 @@ static const uint32_t WAKE_KEY_GRACE_MS = 250;
 // Never stay awake longer than this after the last key press, even when
 // nothing has connected or the NFC chip looks busy.
 static const uint32_t MAX_AWAKE_MS = 30000;
+// How long after connecting to wait for the debug setting before saying it is missing
+static const uint32_t DEBUG_STATE_WAIT_MS = 5000;
 static const uint32_t CHECK_EVERY_MS = 100;
 // A key held down this long is stuck (dirt, moisture). Sleep on a timer
 // instead, because a held key would wake the chip again at once.
@@ -163,6 +165,12 @@ void GkSleep::set_debug(bool debug) {
     this->log_boot_();
 }
 
+void GkSleep::note_debug_state(bool debug) {
+  this->debug_state_received_ = true;
+  ESP_LOGI(TAG, "Debug mode is %s (from Home Assistant%s%s)", debug ? "on" : "off",
+           this->debug_entity_.empty() ? "" : ": ", this->debug_entity_.c_str());
+}
+
 void GkSleep::log_boot_() {
   if (this->boot_logged_)
     return;
@@ -196,6 +204,16 @@ void GkSleep::loop() {
     this->connected_at_ = now;
     if (this->debug_)
       ESP_LOGI(TAG, "Connected to Home Assistant %" PRIu32 " ms after power-on", now);
+  }
+
+  // Home Assistant normally sends the debug setting within a second of connecting
+  if (this->connected_at_ != 0 && !this->debug_state_received_ && !this->debug_state_warned_ &&
+      now - this->connected_at_ >= DEBUG_STATE_WAIT_MS) {
+    this->debug_state_warned_ = true;
+    ESP_LOGW(TAG,
+             "No Debug mode setting has come from Home Assistant%s%s. Check that this entity exists and is not "
+             "unavailable (the Garage Keypad integration must be 0.4.0 or later). Using the saved setting: %s.",
+             this->debug_entity_.empty() ? "" : " for ", this->debug_entity_.c_str(), this->debug_ ? "on" : "off");
   }
 
   if (this->sleeping_ || static_cast<int32_t>(now - this->next_check_) < 0)

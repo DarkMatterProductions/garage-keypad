@@ -34,6 +34,8 @@ class GkSleep : public Component
   void set_columns(const std::vector<uint8_t> &columns) { this->columns_ = columns; }
   void set_keys(const std::string &keys) { this->keys_ = keys; }
   void set_awake_time(uint32_t ms) { this->awake_ms_ = ms; }
+  // The Home Assistant entity the debug setting comes from (only used in log messages)
+  void set_debug_entity(const std::string &entity) { this->debug_entity_ = entity; }
   void set_deep_sleep(deep_sleep::DeepSleepComponent *sleeper) { this->deep_sleep_ = sleeper; }
   void set_busy_check(std::function<bool()> &&check) { this->busy_check_ = std::move(check); }
   Trigger<uint8_t> *get_wake_key_trigger() { return &this->wake_key_trigger_; }
@@ -43,6 +45,9 @@ class GkSleep : public Component
   // Turns key and wake logging on or off. Turning it on prints what is known
   // about this boot.
   void set_debug(bool debug);
+  // Called when Home Assistant has sent the debug setting. Always logged, so a
+  // missing or wrong setting can be seen without Debug mode being on.
+  void note_debug_state(bool debug);
 
   void setup() override;
   void loop() override;
@@ -72,7 +77,10 @@ class GkSleep : public Component
   std::function<bool()> busy_check_{};
   Trigger<uint8_t> wake_key_trigger_;
 
+  std::string debug_entity_;
   bool debug_{false};
+  bool debug_state_received_{false};
+  bool debug_state_warned_{false};
   bool boot_logged_{false};
   std::vector<std::string> boot_notes_;
 

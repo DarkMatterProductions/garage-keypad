@@ -4,7 +4,7 @@
 substitutions:
   # Released together with the Home Assistant integration: this must equal the
   # version in custom_components/garage_keypad/manifest.json. Do not override it.
-  firmware_version: "0.4.0"
+  firmware_version: "0.4.1"
   # Any 8-40 letters, digits, - or _. It is readable by any phone (not secret).
   nfc_tag_id: "gk-front-garage-01"
   # Sleep between uses. "false" keeps the keypad awake all the time.
@@ -34,7 +34,9 @@ esphome:
   on_boot:
     priority: 500  # after the saved debug setting is restored, before Wi-Fi
     then:
-      - lambda: id(gk).set_debug(id(debug_mode));
+      - lambda: |-
+          ESP_LOGI("keypad", "Debug mode is %s (saved setting)", id(debug_mode) ? "on" : "off");
+          id(gk).set_debug(id(debug_mode));
 
 esp32:
   board: esp32dev
@@ -82,6 +84,7 @@ binary_sensor:
         - lambda: |-
             id(debug_mode) = x;
             id(gk).set_debug(x);
+            id(gk).note_debug_state(x);
 
 sensor:
   - platform: wifi_signal
@@ -128,6 +131,7 @@ deep_sleep:
 gk_sleep:
   id: gk
   enabled: ${sleep_enabled}
+  debug_entity: ${debug_entity}
   rows:
     - ${row1_pin}
     - ${row2_pin}

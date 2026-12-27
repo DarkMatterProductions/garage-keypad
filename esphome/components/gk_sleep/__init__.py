@@ -23,6 +23,7 @@ CONF_AWAKE_TIME = "awake_time"
 CONF_BUSY_WHILE = "busy_while"
 CONF_ON_WAKE_KEY = "on_wake_key"
 CONF_DEEP_SLEEP_ID = "deep_sleep_id"
+CONF_DEBUG_ENTITY = "debug_entity"
 
 # ESP32 pins that can be driven (rows) or pulled down (columns) while asleep
 RTC_PINS = {0, 2, 4, 12, 13, 14, 15, 25, 26, 27, 32, 33}
@@ -66,6 +67,7 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(
                 CONF_AWAKE_TIME, default="10s"
             ): cv.positive_time_period_milliseconds,
+            cv.Optional(CONF_DEBUG_ENTITY, default=""): cv.string,
             cv.Optional(CONF_BUSY_WHILE): cv.returning_lambda,
             cv.Optional(CONF_ON_WAKE_KEY): automation.validate_automation({}),
         }
@@ -85,6 +87,7 @@ async def to_code(config):
     cg.add(var.set_columns(config[CONF_COLUMNS]))
     cg.add(var.set_keys(config[CONF_KEYS]))
     cg.add(var.set_awake_time(config[CONF_AWAKE_TIME]))
+    cg.add(var.set_debug_entity(config[CONF_DEBUG_ENTITY]))
     sleeper = await cg.get_variable(config[CONF_DEEP_SLEEP_ID])
     cg.add(var.set_deep_sleep(sleeper))
     if CONF_BUSY_WHILE in config:
