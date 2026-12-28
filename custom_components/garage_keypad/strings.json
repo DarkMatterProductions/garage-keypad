@@ -49,5 +49,11 @@
         "name": "Debug mode"
       }
     }
+  },
+  "services": {
+    "get_settings": {
+      "name": "Get settings",
+      "description": "Returns the keypad settings the firmware needs. The keypad calls this each time it wakes and connects, so it does not depend on any entity ID."
+    }
   }
 }

@@ -174,8 +174,18 @@ void GkSleep::set_debug(bool debug) {
 
 void GkSleep::note_debug_state(bool debug) {
   this->debug_state_received_ = true;
-  ESP_LOGI(TAG, "Debug mode is %s (from Home Assistant%s%s)", debug ? "on" : "off",
-           this->debug_entity_.empty() ? "" : ": ", this->debug_entity_.c_str());
+  ESP_LOGI(TAG, "Debug mode is %s (from Home Assistant)", debug ? "on" : "off");
+}
+
+void GkSleep::note_debug_error() {
+  if (this->debug_state_received_ || this->debug_state_warned_)
+    return;
+  this->debug_state_warned_ = true;
+  ESP_LOGW(TAG,
+           "Home Assistant did not answer the garage_keypad.get_settings action. Check that \"Allow the device to "
+           "perform Home Assistant actions\" is on and that the Garage Keypad integration is 0.4.6 or later and set "
+           "up. Using the saved setting: %s.",
+           this->debug_ ? "on" : "off");
 }
 
 void GkSleep::log_boot_() {
@@ -243,12 +253,12 @@ void GkSleep::loop() {
                  this->debug_ ? "on" : "off");
       }
     } else if (!this->debug_state_warned_ && now - this->ha_connected_at_ >= DEBUG_STATE_WAIT_MS) {
-      // Home Assistant normally sends the debug setting within a second of connecting
+      // Home Assistant normally answers the get_settings action within a second of connecting
       this->debug_state_warned_ = true;
       ESP_LOGW(TAG,
-               "Home Assistant is connected but sent no Debug mode setting%s%s. Check that this entity exists and is "
-               "not unavailable (the Garage Keypad integration must be 0.4.0 or later). Using the saved setting: %s.",
-               this->debug_entity_.empty() ? "" : " for ", this->debug_entity_.c_str(), this->debug_ ? "on" : "off");
+               "Home Assistant is connected but sent no Debug mode setting. Check that the Garage Keypad integration "
+               "is 0.4.6 or later and set up. Using the saved setting: %s.",
+               this->debug_ ? "on" : "off");
     }
   }
 

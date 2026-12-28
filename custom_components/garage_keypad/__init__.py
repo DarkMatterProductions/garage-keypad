@@ -7,10 +7,23 @@ from pathlib import Path
 
 from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import Platform
-from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.core import (
+    Event,
+    HomeAssistant,
+    ServiceCall,
+    ServiceResponse,
+    SupportsResponse,
+    callback,
+)
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.device import (
+    async_remove_stale_devices_links_keep_current_device,
+)
 from homeassistant.helpers.device_registry import DeviceEntry
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
@@ -23,6 +36,7 @@ from .const import (
     ESPHOME_CLOSE_EVENT,
     ESPHOME_EVENT,
     ESPHOME_TAP_EVENT,
+    SERVICE_GET_SETTINGS,
     TAG_SCANNED_EVENT,
     VERSION,
 )
@@ -46,7 +60,31 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     )
     add_extra_js_url(hass, f"{CARD_URL}?v={VERSION}")
     await _async_install_blueprints(hass)
+    _async_register_services(hass)
     return True
+
+
+@callback
+def _async_register_services(hass: HomeAssistant) -> None:
+    """Register the action the keypad calls to read its settings.
+
+    The keypad asks for its settings by this fixed action name, not by the
+    entity ID of a switch. Entity IDs change when the user recreates them, and
+    the keypad is asleep and cannot be told.
+    """
+
+    async def _get_settings(call: ServiceCall) -> ServiceResponse:
+        for entry in hass.config_entries.async_entries(DOMAIN):
+            if entry.state is ConfigEntryState.LOADED:
+                return {"debug": entry.runtime_data.debug_enabled}
+        raise ServiceValidationError("Garage Keypad is not set up")
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_GET_SETTINGS,
+        _get_settings,
+        supports_response=SupportsResponse.ONLY,
+    )
 
 
 async def _async_install_blueprints(hass: HomeAssistant) -> None:
@@ -72,11 +110,28 @@ async def _async_install_blueprints(hass: HomeAssistant) -> None:
         _LOGGER.debug("Could not refresh the blueprint list", exc_info=True)
 
 
+@callback
+def _async_unlink_other_devices(hass: HomeAssistant, entry: KeypadConfigEntry) -> None:
+    """Drop the old "Garage Keypad" device and any previously chosen keypad.
+
+    Before 0.4.6 the entities lived on a device of their own. They now live on
+    the ESPHome keypad device, so that old device is left empty. This removes
+    our link from every device except the keypad, which also deletes a device
+    that no other integration uses. It does nothing if the keypad device is
+    missing, because the entities are then on the fallback device.
+    """
+    keypad_id = entry.data[CONF_KEYPAD_DEVICE]
+    if dr.async_get(hass).async_get(keypad_id) is None:
+        return
+    async_remove_stale_devices_links_keep_current_device(hass, entry.entry_id, keypad_id)
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: KeypadConfigEntry) -> bool:
     manager = KeypadManager(hass)
     await manager.async_load()
     entry.runtime_data = manager
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    _async_unlink_other_devices(hass, entry)
 
     @callback
     def _from_keypad(data) -> bool:
@@ -122,8 +177,16 @@ async def async_remove_config_entry_device(
 
     Without this hook Home Assistant greys out Delete for every device that
     still belongs to the entry, so stale devices from earlier versions stick.
+    The keypad device is the ESPHome device chosen in the setup. The fallback
+    device of our own is kept only while it holds the entities.
     """
-    return (DOMAIN, entry.entry_id) not in device_entry.identifiers
+    if device_entry.id == entry.data[CONF_KEYPAD_DEVICE]:
+        return False
+    if (DOMAIN, entry.entry_id) in device_entry.identifiers:
+        return not er.async_entries_for_device(
+            er.async_get(hass), device_entry.id, include_disabled_entities=True
+        )
+    return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: KeypadConfigEntry) -> bool:

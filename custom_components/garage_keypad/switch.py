@@ -76,7 +76,8 @@ class DebugModeSwitch(SettingSwitch):
     """On: the keypad logs each key press to the ESPHome console.
 
     The logged keys include the digits of any code typed, so it needs an
-    administrator. The keypad reads this switch each time it wakes up.
+    administrator. The keypad reads the setting each time it wakes up, through the
+    get_settings action, so it does not depend on this switch's entity ID.
     """
 
     _attr_entity_category = EntityCategory.CONFIG
