@@ -61,3 +61,14 @@
     limits and the troubleshooting row.
   version: "0.4.5"
   author: Claude Code
+- date: "2026-12-27"
+  summary: Describe the entities on the keypad's own device and the fixed settings action.
+  details: >-
+    The integration's entities now appear on the ESPHome keypad device, named
+    after the device and its area, instead of on a separate Garage Keypad
+    device. Debug mode now says the keypad reads the setting by calling the
+    garage_keypad.get_settings action, so renaming the switch or using Recreate
+    entity IDs needs no re-flash. Removed the debug_entity substitution from
+    the Debug mode section and the troubleshooting row.
+  version: "0.4.6"
+  author: Claude Code

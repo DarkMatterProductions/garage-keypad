@@ -452,7 +452,7 @@ The firmware lives in this repository, at the same version as the integration: [
 
 There is only ever one Garage Keypad entry. Once it exists, it no longer appears in the Add integration list. To change the keypad later, open the entry's three-dot menu and choose **Reconfigure**.
 
-The entry creates one **Garage Keypad** device with four entities: **Access** (an event), **Last authorized** (a sensor), **Phone tap** (a switch) and **Debug mode** (a switch). To remove a leftover device from an earlier version, open it and choose **Delete**. The live keypad device cannot be deleted this way.
+The entry adds four entities to the keypad's own ESPHome device, next to its **Status** and **WiFi Signal**: **Access** (an event), **Last authorized** (a sensor), **Phone tap** (a switch) and **Debug mode** (a switch). They take the device's name and area, so a keypad called `Garage Door Keypad` in the Garage shows them as `Garage Door Keypad Access` and so on. Before 0.4.6 they were on a separate **Garage Keypad** device. That device is removed when the integration loads. To remove any other leftover device from an earlier version, open it and choose **Delete**. The live keypad device cannot be deleted this way.
 
 ## Setting codes for people
 
@@ -522,7 +522,7 @@ Also confirm the other keys behave:
 1. Under **Listen to events**, enter `garage_keypad_attempt` and press **Start listening**.
 2. Type your test code and `#`.
 3. An event should arrive with `result: granted`, `methods: [code]` and your name.
-4. On the keypad's **Garage Keypad** device, **Last authorized** now shows your name, and the **Access** event entity shows `granted`.
+4. On the keypad's device, **Last authorized** now shows your name, and the **Access** event entity shows `granted`.
 5. The history card shows the attempt.
 
 If you get `denied` with `unknown_code`, the code was not saved for that Person, or you mistyped it. Check the card shows the Person has a code.
@@ -624,7 +624,7 @@ conditions:
 
 ### Entities (created by this integration)
 
-All four are on the **Garage Keypad** device.
+All four are on the keypad's ESPHome device, so their names start with the device's name, and with its area if Home Assistant shows one.
 
 | Entity | What it shows |
 |---|---|
@@ -647,9 +647,11 @@ Leave it off when you are not testing: anyone who can read the log can read the 
 Even with Debug mode off, the log always says which setting the keypad is using, so you can tell why key presses are not shown:
 
 - `Debug mode is off (saved setting)` is logged at every start, using the copy kept in flash.
-- `Debug mode is on (from Home Assistant: switch.garage_keypad_debug_mode)` is logged once Home Assistant has sent the setting.
+- `Debug mode is on (from Home Assistant)` is logged once Home Assistant has sent the setting.
 - If Home Assistant itself has not connected 8 seconds after the first client, a warning says so (a log viewer on its own does not count). Check that the keypad is online in Home Assistant.
-- If Home Assistant is connected but no setting arrives within 5 seconds, a warning names the entity it was waiting for. Check that the entity exists (the integration must be 0.4.0 or later). Copy its exact ID from **Developer Tools > States**: Home Assistant may have named it differently from `switch.garage_keypad_debug_mode`, for example after the device was renamed. Then set the `debug_entity` substitution to that ID and flash again.
+- If Home Assistant is connected but does not answer within 5 seconds, or the call fails, a warning says so and the keypad keeps using the saved setting. Check that **Allow the device to perform Home Assistant actions** is on, and that the integration is 0.4.6 or later and set up.
+
+The keypad reads the setting by calling the `garage_keypad.get_settings` action each time it connects to Home Assistant. It never refers to the switch's entity ID, so you can rename the switch or use **Recreate entity IDs** at any time without flashing the keypad. This needs firmware and integration 0.4.6 or later; older firmware reads the switch by its entity ID.
 
 ### Entities from the ESPHome device
 
@@ -717,7 +719,7 @@ The firmware and the integration are one product with one version number. A chan
 | No keypad in the device list | The keypad must be adopted in the ESPHome integration first, and online. |
 | The keypad is "unavailable" or "disconnected" in Home Assistant | It is asleep. That is normal between uses. Press a key to wake it. |
 | The first code after a pause is wrong, later ones work | The key that woke it was released before it could be read, so the first digit was lost. Press the first key firmly, and turn on **Debug mode** to see whether the wake key was read. |
-| Key presses are not shown in the log with Debug mode on | Read the first lines after a wake. `Debug mode is off (saved setting)` followed by a warning that Home Assistant has not connected, or that it sent no setting, means the keypad cannot see the switch: update the integration to 0.4.0 or later and restart Home Assistant, or set the `debug_entity` substitution to the switch's real entity ID. |
+| Key presses are not shown in the log with Debug mode on | Read the first lines after a wake. `Debug mode is off (saved setting)` followed by a warning that Home Assistant has not connected, or that it sent no setting, means the keypad cannot get the setting: check that **Allow the device to perform Home Assistant actions** is on, and that the integration is 0.4.6 or later and set up (restart Home Assistant after updating). |
 | Cannot connect the ESPHome log or an update | The keypad is asleep and cannot be woken over Wi-Fi. Over USB, opening the port resets the board and it then stays awake for 5 minutes. If your board does not reset, or you use Wi-Fi, press a key and connect right away: it stays awake while you are connected. See [Updating and watching the log](#updating-and-watching-the-log). |
 | The battery goes flat in days | The board draws current even when the chip sleeps. See [Battery and sleep](#battery-and-sleep). |
 | Typing a code does nothing | Is **Allow the device to perform Home Assistant actions** on? Then listen to `esphome.keypad_code` in Developer tools → Events and type a code. If no event appears, the problem is on the ESPHome side. |
@@ -730,7 +732,7 @@ The firmware and the integration are one product with one version number. A chan
 | Phone doesn't react to the tag | Hold the phone's NFC area against the antenna, and look for `Writing tag content` or errors in the ESPHome log. Make sure the antenna isn't on or behind metal. |
 | `esphome.keypad_nfc_tap` never fires | Check the I2C wiring (SDA GPIO21, SCL GPIO22) and the log for I2C errors. The ST25DV answers at address `0x53`. |
 | The card is not in the card list | Hard-refresh the browser and confirm the integration has been added. |
-| A leftover device can't be deleted | Update to 0.2.2 or newer. The live Garage Keypad device itself cannot be deleted; remove the integration entry instead. |
+| A leftover device can't be deleted | Update to 0.2.2 or newer. The live keypad device itself cannot be deleted; remove the integration entry instead. |
 
 ## Limitations
 

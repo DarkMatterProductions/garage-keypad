@@ -62,3 +62,15 @@
     instead of 5 minutes after 5 wrong codes.
   version: "0.4.5"
   author: Claude Code
+- date: "2026-12-27"
+  summary: Read the Debug mode setting through a fixed action, not an entity ID.
+  details: >-
+    Removed the debug_entity substitution, the homeassistant binary sensor and
+    the debug_entity option of gk_sleep. When Home Assistant has synced
+    (api on_client_synced, client_info starting with Home Assistant), the
+    keypad calls garage_keypad.get_settings and reads the debug flag from the
+    response. A failed call or a missing answer logs a warning and keeps the
+    saved setting. Recreating entity IDs in Home Assistant no longer needs a
+    re-flash. Needs integration 0.4.6 or later.
+  version: "0.4.6"
+  author: Claude Code

@@ -1,7 +1,7 @@
 """Constants for the Garage Keypad integration."""
 
 DOMAIN = "garage_keypad"
-VERSION = "0.4.5"
+VERSION = "0.4.6"
 
 CONF_KEYPAD_DEVICE = "keypad_device_id"
 
@@ -9,6 +9,9 @@ ESPHOME_EVENT = "esphome.keypad_code"
 ESPHOME_TAP_EVENT = "esphome.keypad_nfc_tap"
 ESPHOME_CLOSE_EVENT = "esphome.keypad_close"
 TAG_SCANNED_EVENT = "tag_scanned"
+
+# The action the keypad firmware calls to read its settings (see __init__.py)
+SERVICE_GET_SETTINGS = "get_settings"
 
 EVENT_ATTEMPT = "garage_keypad_attempt"
 EVENT_ACCESS_GRANTED = "garage_keypad_access_granted"

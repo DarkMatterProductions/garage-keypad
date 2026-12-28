@@ -4,7 +4,7 @@
 substitutions:
   # Released together with the Home Assistant integration: this must equal the
   # version in custom_components/garage_keypad/manifest.json. Do not override it.
-  firmware_version: "0.4.5"
+  firmware_version: "0.4.6"
   # Any 8-40 letters, digits, - or _. It is readable by any phone (not secret).
   nfc_tag_id: "gk-front-garage-01"
   # Sleep between uses. "false" keeps the keypad awake all the time.
@@ -15,9 +15,6 @@ substitutions:
   # How long it stays awake after power-on or a reset, which is what opening the
   # USB serial port does, so it can be updated or watched. 0s turns this off.
   service_time: 5min
-  # The Garage Keypad "Debug mode" switch, as Home Assistant names it. Change
-  # this if you renamed the switch.
-  debug_entity: switch.garage_keypad_debug_mode
   # Keypad wiring. Sleeping needs pins that stay usable while asleep (GPIO
   # 0, 2, 4, 12, 13, 14, 15, 25, 26, 27, 32 or 33).
   # These are for the membrane keypad. The Chamberlain conversion in the README
@@ -70,7 +67,10 @@ logger:
 
 # Debug mode lives in Home Assistant (the Garage Keypad "Debug mode" switch) so
 # it can be changed while the keypad sleeps. The keypad keeps a copy, so it
-# knows the setting before it has reconnected.
+# knows the setting before it has reconnected, and asks Home Assistant for the
+# setting each time it connects, by the fixed action garage_keypad.get_settings.
+# It never refers to the switch's entity ID, so recreating entity IDs in Home
+# Assistant does not affect it.
 globals:
   - id: debug_mode
     type: bool
@@ -80,16 +80,33 @@ globals:
 binary_sensor:
   - platform: status
     name: Status
-  - platform: homeassistant
-    id: ha_debug_mode
-    entity_id: ${debug_entity}
-    internal: true
-    on_state:
-      then:
-        - lambda: |-
-            id(debug_mode) = x;
-            id(gk).set_debug(x);
-            id(gk).note_debug_state(x);
+
+# Merged with the api: block in your own device file
+api:
+  on_client_synced:
+    # The log viewer and uploads also sync: only Home Assistant can answer
+    - if:
+        condition:
+          lambda: 'return client_info.starts_with("Home Assistant");'
+        then:
+          - homeassistant.action:
+              action: garage_keypad.get_settings
+              capture_response: true
+              on_success:
+                - lambda: |-
+                    JsonVariantConst debug = response["response"]["debug"];
+                    if (debug.isNull())
+                      debug = response["debug"];
+                    if (debug.isNull()) {
+                      id(gk).note_debug_error();
+                    } else {
+                      const bool on = debug.as<bool>();
+                      id(debug_mode) = on;
+                      id(gk).set_debug(on);
+                      id(gk).note_debug_state(on);
+                    }
+              on_error:
+                - lambda: 'id(gk).note_debug_error();'
 
 sensor:
   - platform: wifi_signal
@@ -136,7 +153,6 @@ deep_sleep:
 gk_sleep:
   id: gk
   enabled: ${sleep_enabled}
-  debug_entity: ${debug_entity}
   rows:
     - ${row1_pin}
     - ${row2_pin}
